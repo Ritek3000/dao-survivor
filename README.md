@@ -896,7 +896,7 @@ Dateien mit gleichem Namen. Neu erzeugte OGG-Dateien nur einchecken, wenn sich d
   unter den Stamm statt in die Mitte der Krone (`--fuss`), damit der Kreis, der ihm im Weg steht, am Stamm sitzt. Die Texturen werden 1024 Pixel große JPEGs (Farbe und Normalen);
   die Leuchtkarte und die Metall/Rauheit-Karte fallen weg, das Material bekommt eine feste Rauheit (`--rauheit`). Es braucht kein Blender, nur Python 3 mit Pillow und NumPy:
   `python tools/baum-aufbereiten.py baum-original.glb public/models/welt/baum-tot.glb`. Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
-  Zahl, Höhe und Hindernisradius der Bäume stehen unter `CONFIG.scenery.trees`; sie laufen wie Felsen und Totholz durch die Kacheln der Kulisse (`src/game/scenery.ts`).
+  Zahl, Höhe (die Datei misst 3 m, im Spiel stehen die Bäume 7,8 bis 10,2 m hoch) und Hindernisradius der Bäume stehen unter `CONFIG.scenery.trees`; sie laufen wie Felsen und Totholz durch die Kacheln der Kulisse (`src/game/scenery.ts`).
 - **Sor-Symbol und Favicon**: Das Symbol (`public/sor-symbol.png`, durchsichtiger Hintergrund) steht über dem Titel des Startbildschirms.
   `tools/symbol-erzeugen.py` schneidet es zu und erzeugt daraus `public/favicon.ico` (16, 32 und 48 Pixel); es braucht Python mit Pillow
   (`python tools/symbol-erzeugen.py`, oder mit dem Pfad eines neuen Quellbilds als Argument).
