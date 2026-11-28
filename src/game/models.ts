@@ -110,6 +110,22 @@ export interface BossModel {
   clips: THREE.AnimationClip[];
 }
 
+/**
+ * Die Kiste des Verschlingers (`truhe.glb`, erzeugt mit `tools/truhe-aufbereiten.py`): ein Korpus und ein Deckel, der um ein
+ * Scharnier an der Rückseite aufschwingt.
+ */
+export interface ChestModel {
+  /** Füße auf Höhe 0, mittig auf X und Z, Vorderseite (Schloss) nach +Z, in den Maßen der Datei. */
+  root: THREE.Group;
+  /** Der Deckel; sein Ursprung ist das Scharnier, er öffnet sich mit negativer Drehung um X. */
+  lid: THREE.Object3D;
+  /** Mitte des Saphirs im Deckel (ein leerer Knoten), dort leuchtet es beim Öffnen; `null`, wenn die Datei ihn nicht kennt. */
+  gem: THREE.Object3D | null;
+  /** Breite der Kiste in den Maßen der Datei (Meter); das Spiel bringt sie damit auf `CONFIG.loot.chest.size`. */
+  width: number;
+  height: number;
+}
+
 /** Schlüssel der Spielfigur einer Klasse in einem Aussehen (siehe `Models.heroes`). */
 export function heroKey(id: ClassId, look: Look): string {
   return `${id}:${look}`;
@@ -133,6 +149,8 @@ export interface Models {
   hordes: Map<EnemyType, HordeModel>;
   boss: BossModel | null;
   stachelboss: BossModel | null;
+  /** Die Kiste, die der Verschlinger hinterlässt; ohne Datei bleibt der Platzhalter aus Quadern. */
+  chest: ChestModel | null;
   /** Gegenstände der Welt, nach Dateiname. */
   props: Map<string, PropModel>;
   /** Dateien, die fehlten oder sich nicht lesen ließen; dafür bleibt der Platzhalter stehen. */
@@ -643,6 +661,39 @@ function prepareProp(gltf: GLTF, spec: PropSpec): PropModel {
   return { geometry, material, height: size.y * scale, width: footprint * scale };
 }
 
+/**
+ * Macht aus der Datei der Kiste das Modell fürs Spiel: Korpus und Deckel suchen, das Material wie bei den Figuren säubern
+ * (vom Licht der Welt lebend, von der Finsternis verschluckt) und die Maße messen. Ohne `Korpus` und `Deckel` gilt die Datei als
+ * unbrauchbar, und der Platzhalter bleibt.
+ */
+function prepareChest(gltf: GLTF): ChestModel {
+  const root = new THREE.Group();
+  root.add(gltf.scene);
+  const lid = gltf.scene.getObjectByName('Deckel');
+  if (!gltf.scene.getObjectByName('Korpus') || !lid) throw new Error('Die Datei der Kiste braucht die Knoten Korpus und Deckel.');
+  const materials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  const replace = (source: THREE.Material): THREE.MeshStandardMaterial => {
+    const known = materials.get(source);
+    if (known) return known;
+    const material = swallowedByFinsternis(litMaterial(source, true));
+    // Das Spiel hat keine Umgebung zum Spiegeln: Metall bliebe schwarz. Die Karte dient nur der Rauheit.
+    material.metalnessMap = null;
+    material.metalness = 0;
+    materials.set(source, material);
+    return material;
+  };
+  gltf.scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.material = Array.isArray(object.material) ? object.material.map(replace) : replace(object.material);
+    object.castShadow = true;
+    object.receiveShadow = true;
+  });
+  // Gemessen wird bei geschlossenem Deckel.
+  root.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  return { root, lid, gem: gltf.scene.getObjectByName('Saphir') ?? null, width: size.x, height: size.y };
+}
+
 function sceneryProp(model: SceneryModel): PropSpec {
   return { file: model.file, fit: 'footprint', tint: model.tint };
 }
@@ -665,6 +716,7 @@ export async function loadModels(
     hordes: new Map(),
     boss: null,
     stachelboss: null,
+    chest: null,
     props: new Map(),
     failed: [],
   };
@@ -752,6 +804,7 @@ export async function loadModels(
       ]),
     [CONFIG.boss.type.model.file, (gltf) => (models.boss = prepareBoss(gltf, CONFIG.boss.type.model))],
     [CONFIG.stachelboss.type.model.file, (gltf) => (models.stachelboss = prepareBoss(gltf, CONFIG.stachelboss.type.model))],
+    [CONFIG.loot.chest.model, (gltf) => (models.chest = prepareChest(gltf))],
     ...props.map((spec): [string, (gltf: GLTF) => void] => [
       spec.file,
       (gltf) => models.props.set(spec.file, prepareProp(gltf, spec)),

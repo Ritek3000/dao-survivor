@@ -615,8 +615,13 @@ export const CONFIG = {
       /** Sekunden vom Sturz des Verschlingers bis die Kiste offen ist, und Sekunden zwischen zwei Gegenständen, die herausspringen. */
       openSeconds: 1.1,
       spillSeconds: 0.28,
-      /** Größe der Platzhalter-Kiste (Breite) in Metern; ein Modell gibt es noch nicht. */
-      size: 1.5,
+      /**
+       * Die Kiste: Modell (aus `tools/truhe-aufbereiten.py`), ihre Breite in Metern und wie weit der Deckel aufschwingt (Radiant;
+       * er schwingt kurz darüber hinaus und federt zurück). Fehlt die Datei, steht ein Platzhalter aus Quadern gleicher Breite da.
+       */
+      model: 'welt/truhe.glb',
+      size: 1.4,
+      openAngle: 1.85,
     },
     /** Gegenstände am Boden: Sie liegen kurz da und fliegen dann der Figur zu, wo sie auch sei. */
     drop: {

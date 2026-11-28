@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { RARITIES, type Item } from './items';
+import type { ChestModel } from './models';
 import type { Site } from './zones';
 
 const DROP = CONFIG.loot.drop;
@@ -212,22 +213,62 @@ export class Drops {
   }
 }
 
+/** Breite des Platzhalters aus Quadern in seinen eigenen Maßen (der Deckel steht etwas über den Korpus). */
+const PLACEHOLDER_WIDTH = 1.04;
+
+/** Wächst mit einem kleinen Überschwingen von 0 auf 1; `t` läuft von 0 bis 1. */
+function easeOutBack(t: number): number {
+  const x = Math.min(1, Math.max(0, t)) - 1;
+  return 1 + 2.2 * x * x * x + 1.2 * x * x;
+}
+
+let glowCache: THREE.Texture | null | undefined;
+
+/** Ein weicher Lichtfleck (Mitte hell, Rand durchsichtig), einmal gezeichnet und vom Schein am Boden und vom Saphir geteilt. */
+function glowTexture(): THREE.Texture | null {
+  if (glowCache !== undefined) return glowCache;
+  glowCache = null;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.35, 'rgba(255,255,255,0.7)');
+  gradient.addColorStop(0.7, 'rgba(255,255,255,0.25)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  glowCache = texture;
+  return texture;
+}
+
 /**
- * Die Kiste, die der Verschlinger hinterlässt: Es gibt noch kein Modell, darum steht ein Platzhalter aus Quadern da. Sie wächst
- * aus dem Boden, der Deckel springt auf, und die Gegenstände springen einer nach dem anderen heraus (`Drops`).
+ * Die Kiste, die der Verschlinger hinterlässt: Sie wächst aus dem Boden, der Deckel schwingt auf, der Saphir leuchtet, und die
+ * Gegenstände springen einer nach dem anderen heraus (`Drops`). Das Modell (`setModel`) hat Korpus und Deckel getrennt; solange es
+ * fehlt oder nicht lädt, steht ein Platzhalter aus Quadern da, dessen Deckel sich genauso öffnet.
  */
 export class Chest {
   readonly group = new THREE.Group();
-  private readonly lid = new THREE.Group();
+  /** Der Platzhalter aus Quadern; fällt weg, sobald das Modell da ist. */
+  private readonly placeholder = new THREE.Group();
+  /** Der Deckel, der sich dreht: der des Platzhalters oder der des Modells; sein Ursprung ist das Scharnier. */
+  private lid: THREE.Object3D = new THREE.Group();
   private readonly glow: THREE.Mesh;
   private readonly glowMaterial: THREE.MeshBasicMaterial;
+  /** Das Leuchten des Saphirs; gibt es nur mit Modell. */
+  private gemGlow: THREE.Sprite | null = null;
+  /** Maßstab, der die Kiste auf `CONFIG.loot.chest.size` Meter Breite bringt. */
+  private fit = CONFIG.loot.chest.size / PLACEHOLDER_WIDTH;
   private pending: Item[] = [];
   /** Sekunden seit dem Öffnen; negativ, wenn keine Kiste da ist. */
   private age = -1;
   private spilled = 0;
 
   constructor() {
-    const { size } = CONFIG.loot.chest;
     const wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2b, emissive: 0x2e1d0e });
     const metal = new THREE.MeshLambertMaterial({ color: 0xc9a45a, emissive: 0x4a3a1a });
     const inner = new THREE.MeshBasicMaterial({ color: 0x1a1008 });
@@ -246,25 +287,56 @@ export class Chest {
       const lidBand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.72), metal);
       lidBand.position.set(side, 0.1, 0.325);
       this.lid.add(lidBand);
-      this.group.add(band);
+      this.placeholder.add(band);
     }
     const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.05), metal);
     clasp.position.set(0, 0.45, 0.34);
+    this.placeholder.add(body, hollow, this.lid, clasp);
 
+    // Mit dem weichen Lichtfleck als Karte läuft der Schein zum Rand aus; ohne Zeichenfläche bleibt es eine scharfe Scheibe.
     this.glowMaterial = new THREE.MeshBasicMaterial({
       color: 0xffc060,
+      map: glowTexture(),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.glow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), this.glowMaterial);
+    this.glow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 28), this.glowMaterial);
     this.glow.rotation.x = -Math.PI / 2;
     this.glow.position.y = 0.04;
 
-    this.group.add(body, hollow, this.lid, clasp, this.glow);
-    this.group.scale.setScalar(size);
+    this.group.add(this.placeholder, this.glow);
+    this.group.scale.setScalar(this.fit);
     this.group.visible = false;
+  }
+
+  /** Ersetzt den Platzhalter durch das Modell; ohne Modell bleibt er stehen. */
+  setModel(model: ChestModel | null): void {
+    if (!model) return;
+    this.group.remove(this.placeholder);
+    this.group.add(model.root);
+    this.lid = model.lid;
+    this.fit = CONFIG.loot.chest.size / model.width;
+    if (model.gem) {
+      const texture = glowTexture();
+      if (texture) {
+        this.gemGlow = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texture,
+            color: 0x5f93ff,
+            transparent: true,
+            opacity: 0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          }),
+        );
+        // Der Knoten sitzt im Deckel, sodass das Leuchten mitschwingt; die Größe ist in den Maßen der Datei (Meter).
+        this.gemGlow.scale.setScalar(0.5);
+        model.gem.add(this.gemGlow);
+      }
+    }
+    this.lid.rotation.x = 0;
   }
 
   /** Die Kiste steht da und hat noch Gegenstände in sich? */
@@ -301,14 +373,19 @@ export class Chest {
   update(dt: number, drops: Drops, fallback: (item: Item) => void): void {
     if (this.age < 0) return;
     this.age += dt;
-    const { size, openSeconds, spillSeconds } = CONFIG.loot.chest;
+    const { openSeconds, spillSeconds, openAngle } = CONFIG.loot.chest;
     const grown = Math.min(1, this.age / 0.35);
-    // Wächst mit einem kleinen Überschwingen aus dem Boden.
-    this.group.scale.setScalar(size * Math.max(0.01, 1 + 2.2 * Math.pow(grown - 1, 3) + 1.2 * Math.pow(grown - 1, 2)));
+    this.group.scale.setScalar(this.fit * Math.max(0.01, easeOutBack(grown)));
     const opening = Math.min(1, Math.max(0, (this.age - 0.35) / Math.max(0.1, openSeconds - 0.35)));
-    this.lid.rotation.x = -(1 - Math.pow(1 - opening, 3)) * 1.9;
-    this.glowMaterial.opacity = opening * (0.55 + 0.15 * Math.sin(this.age * 6));
+    // Der Deckel schwingt ein Stück über den Winkel hinaus und federt zurück, als wöge er etwas.
+    this.lid.rotation.x = -openAngle * easeOutBack(opening);
+    this.glowMaterial.opacity = opening * (0.8 + 0.2 * Math.sin(this.age * 6));
     this.glow.scale.setScalar(0.8 + opening * 0.6);
+    if (this.gemGlow) {
+      // Der Saphir zündet mit dem Aufschwingen, pulsiert, solange noch etwas herausspringt, und erlischt dann langsam.
+      const lit = this.waiting ? 1 : Math.max(0, 1 - (this.age - (openSeconds + this.pending.length * spillSeconds)) / 1.5);
+      this.gemGlow.material.opacity = Math.min(1, opening * 1.2) * lit * (0.75 + 0.25 * Math.sin(this.age * 7));
+    }
 
     while (this.spilled < this.pending.length && this.age >= openSeconds + this.spilled * spillSeconds) {
       const item = this.pending[this.spilled];

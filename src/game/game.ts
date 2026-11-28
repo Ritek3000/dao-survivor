@@ -322,6 +322,7 @@ export class Game {
     for (const [type, model] of models.hordes) this.enemies.setModel(type, model);
     this.boss.setModel(models.boss);
     this.stachelboss.setModel(models.stachelboss);
+    this.chest.setModel(models.chest);
     this.world.dress(models.props);
     this.zones.setModel(models.props.get(CONFIG.islands.model.file) ?? null);
     this.pickups.setModels(
