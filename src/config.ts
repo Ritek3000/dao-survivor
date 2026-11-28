@@ -186,8 +186,23 @@ export const CONFIG = {
       // Der Laubbaum ist im Original frisch grün; die Tönung macht ihn welk und staubig.
       { file: 'welt/baum-laub.glb', size: [2, 3.4], weight: 2, shape: 'rund', tint: 0x6e6948 },
     ] as readonly SceneryModel[],
-    /** Die kahlen Platzhalter-Stämme bleiben, bis es ein Modell für einen stehenden toten Baum gibt. */
-    bareTrunks: 160,
+    /**
+     * Stehende tote Bäume (Meshy „Twin Trunk Gnarled Tree“, aufbereitet mit `tools/baum-aufbereiten.py`). Sie lösen die kahlen
+     * Platzhalter-Stämme ab. Ihre Orte würfelt `World.generate` in derselben Folge wie zuvor, so dass jeder Seed seine Welt behält.
+     */
+    trees: {
+      file: 'welt/baum-tot.glb',
+      /** Anzahl in der ganzen Welt (wie zuvor bei den Platzhalter-Stämmen). */
+      count: 160,
+      /** Höhe in Metern, von bis; jeder Baum bekommt einen Wert dazwischen. Die Krone ist etwa 1,3-mal so breit wie der Baum hoch. */
+      height: [2.6, 3.4] as readonly [number, number],
+      /**
+       * Halbmesser des Kreises, der dem Stamm im Weg steht, als Anteil der Höhe (bei 3 m: 0,36 m). Der Stamm misst über dem
+       * Wurzelansatz 0,26 bis 0,35 m im Halbmesser, die Wurzeln greifen weiter aus, laufen sich aber flach. Der Mittelwert über alle
+       * Höhen liegt wie bei den Platzhalter-Stämmen bei 0,36 m, so dass das Gleichgewicht bleibt; die Krone steht nicht im Weg.
+       */
+      trunkRadius: 0.12,
+    },
     /** Dürre Grasbüschel; sie stehen in Flecken beisammen und sind nie im Weg. 0 schaltet sie ab. */
     tufts: 5200,
   },

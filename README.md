@@ -118,7 +118,7 @@ Spiellogik dazukommen kann.
   („Lauf-Seed: 1Z141Z3“, sieben Zeichen zur Basis 36). Mit `?seed=1Z141Z3` hinter der Adresse beginnt der erste Lauf mit diesem Seed:
   dieselbe Welt, und Gegner, Schwaden, Beute und Angebote kommen in derselben Folge, auch wenn die Figur andere Wege geht.
 - **Die Welt je Lauf** (`World.generate` in `src/game/world.ts`, beim Start jeder Nacht aufgerufen). Aus dem Seed des Laufs stehen anders: die 16 Feuerschalen
-  (wie bisher mit 26 m Mindestabstand und eine in 11 m Entfernung vom Start), Felsen, Totholz, kahle Stämme, die Flecken des dürren Grases, die Schiefe der Steinmale
+  (wie bisher mit 26 m Mindestabstand und eine in 11 m Entfernung vom Start), Felsen, Totholz, tote Bäume, die Flecken des dürren Grases, die Schiefe der Steinmale
   und das großflächige Muster aus hellem Staub und dunkler Erde auf dem Boden. **Nur die Orte wechseln:** Zahl, Größen, Abstände und Hindernisradien bleiben die aus `CONFIG`
   (`scenery`, `islands`, `world`), damit sich das Gleichgewicht nicht verschiebt. Was Zeit kostet, entsteht einmal und bleibt: die Kachel des Bodens und das Modell der Grasbüschel
   (aus `CONFIG.world.seed`, ebenso die Welt im Titelbild). Eine neue Welt braucht etwa 15 ms; die Netze der Kulisse werden neu gebaut, die Modelle bleiben dieselben.
@@ -891,6 +891,12 @@ Dateien mit gleichem Namen. Neu erzeugte OGG-Dateien nur einchecken, wenn sich d
   Schnittkante sauber (Texturkoordinaten und Normalen bleiben), legt den Drehpunkt des Deckels ans hintere Ende der Schnittebene, setzt einen leeren Knoten `Saphir`,
   bringt die Truhe auf Meter (`--breite`), die Füße auf Höhe 0 und die Texturen auf 1024 Pixel (die Leuchtkarte fällt weg, Metall braucht das Spiel nicht). Es braucht kein Blender, nur Python 3 mit Pillow und NumPy:
   `python tools/truhe-aufbereiten.py truhe-original.glb public/models/welt/truhe.glb`. Das Original (11 MB) gehört wie die anderen Meshy-Dateien nicht ins Repository.
+- **Toten Baum aufbereiten**: `tools/baum-aufbereiten.py` macht aus dem Meshy-Export des Baums („Twin Trunk Gnarled Tree“, ein einziges Netz mit knapp 2900 Dreiecken, aber vier 2048er-PNG-Texturen, 16 MB)
+  die Spieldatei `public/models/welt/baum-tot.glb` (1,2 MB): Es behält das Netz, bringt den Baum auf Meter (`--hoehe`, Vorgabe 3 m), stellt die Wurzeln auf Höhe 0 und setzt den Ursprung
+  unter den Stamm statt in die Mitte der Krone (`--fuss`), damit der Kreis, der ihm im Weg steht, am Stamm sitzt. Die Texturen werden 1024 Pixel große JPEGs (Farbe und Normalen);
+  die Leuchtkarte und die Metall/Rauheit-Karte fallen weg, das Material bekommt eine feste Rauheit (`--rauheit`). Es braucht kein Blender, nur Python 3 mit Pillow und NumPy:
+  `python tools/baum-aufbereiten.py baum-original.glb public/models/welt/baum-tot.glb`. Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
+  Zahl, Höhe und Hindernisradius der Bäume stehen unter `CONFIG.scenery.trees`; sie laufen wie Felsen und Totholz durch die Kacheln der Kulisse (`src/game/scenery.ts`).
 - **Sor-Symbol und Favicon**: Das Symbol (`public/sor-symbol.png`, durchsichtiger Hintergrund) steht über dem Titel des Startbildschirms.
   `tools/symbol-erzeugen.py` schneidet es zu und erzeugt daraus `public/favicon.ico` (16, 32 und 48 Pixel); es braucht Python mit Pillow
   (`python tools/symbol-erzeugen.py`, oder mit dem Pfad eines neuen Quellbilds als Argument).
