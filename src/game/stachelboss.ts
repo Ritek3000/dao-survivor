@@ -15,7 +15,7 @@ import { audio } from '../audio';
 import { CONFIG } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { extendShader, swallowedByFinsternis } from './darkness';
-import type { Enemies, Enemy } from './enemies';
+import { hasteOf, type Enemies, type Enemy } from './enemies';
 import type { BossModel } from './models';
 import type { Player } from './player';
 import { Quills, type SalveZone } from './quills';
@@ -402,7 +402,7 @@ export class Stachelboss {
           }
         }
         // Er geht dorthin, wohin er blickt; steht die Spielfigur seitlich, dreht er sich erst. Nah genug, bleibt er stehen.
-        const speed = TYPE.speed * slowFactor(enemy.status, CONFIG.boss.slowFloor) * Math.max(0, facing);
+        const speed = TYPE.speed * slowFactor(enemy.status, CONFIG.boss.slowFloor) * hasteOf(enemy) * Math.max(0, facing);
         if (distance > SPEC.stand && speed > 0.3) {
           enemy.x += Math.sin(this.heading) * speed * dt;
           enemy.z += Math.cos(this.heading) * speed * dt;

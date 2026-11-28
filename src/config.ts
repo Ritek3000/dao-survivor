@@ -480,6 +480,74 @@ export const CONFIG = {
     aura: { first: 3, interval: 6, duration: 3, radius: 5, outside: 0.10 },
   },
   /**
+   * Der Krähenkönig: ein Zwischenboss in Minute 8 (Sekunde 480), zwischen dem Stachelträger (300) und dem Verschlinger (660). Er ist ein Nahkämpfer
+   * mit drei Angriffen: dem Krallenhieb, der Krähenwelle (ein Schwarm, der in einer angekündigten Bahn auf die Figur zurast) und dem Krähenruf, der
+   * jeden anderen Gegner um ihn herum zeitweise schneller macht. **Name und alle Zahlen sind Vorschläge und Startwerte**; die Lore kennt dieses
+   * Wesen nicht. Vorgegeben waren nur die Angriffe: Hieb alle 0,9 s mit 15 Schaden; Welle alle 4 s mit 30 Schaden in 1,7 s; Ruf alle 8 s,
+   * 25 m weit, Tempo +100 % für 5 s. Leben und Beute sind geschätzt.
+   */
+  kraehenkoenig: {
+    name: 'Der Krähenkönig',
+    /** Sekunde der Nacht, in der er erscheint. */
+    from: 480,
+    /**
+     * Als Gegner: Trefferkreis, Leben und Schritttempo. `scale` bremst nur den Rückstoß, `model.height` ist seine Größe im Spiel (die Datei ist 2,7 m hoch),
+     * `model.stride` die Meter je Durchlauf des Gehens: Die Füße am Boden gleiten in der Datei mit 2,27 m/s, ein Durchlauf dauert 1,033 s; das ergibt
+     * 2,35 m, mal 3,4 / 2,7 für die Größe im Spiel. Stimmt der Wert nicht, rutschen die Füße.
+     */
+    type: {
+      id: 'kraehenkoenig',
+      model: { file: 'kraehenkoenig.glb', height: 3.4, clip: 'Walking', stride: 2.95 },
+      radius: 1.0, scale: 6, speed: 3, hp: 3200, damage: 0, xp: 0, color: 0x1c1a24, from: 0, weight: 0,
+    } as EnemyType,
+    /** Namen der Animationen in der Datei (ein Teil des Namens genügt). „Stehen“ und „Kraehenruf“ legt tools/kraehenkoenig-aufbereiten.py an, die anderen bringt Meshy mit. */
+    clips: { idle: 'Stehen', walk: 'Walking', klaue: 'Charged_Upward_Slash', welle: 'Skill_03', ruf: 'Kraehenruf', dead: 'Dead' },
+    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; eine Kiste bleibt dem Verschlinger. */
+    xp: 80,
+    gems: 9,
+    coins: 7,
+    coinValue: 10,
+    segen: 1,
+    /** Er geht auf die Spielfigur zu, bis sie näher ist als `stand` (Meter, Mitte zu Mitte; sein Kollisionskreis lässt sie bis 1,8 m heran). */
+    stand: 2.4,
+    /** So schnell dreht er sich (Radiant je Sekunde). */
+    turnRate: 2.8,
+    /**
+     * Krallenhieb, der Standardangriff im Nahkampf: Ein Hieb dauert `interval` Sekunden (0,9; danach folgt gleich der nächste, solange die Figur in
+     * Reichweite steht). Der Boden kündigt die Fläche vor ihm an (Bogen von `arc` Radiant, `reach` Meter weit); wer beim Treffer noch darin steht, erleidet
+     * `damage`. Die Animation „Charged_Upward_Slash“ dauert 3,17 s, davon läuft nur der Abschnitt `clipFrom` bis `clipTo` (Sekunden im Clip: Ausholen,
+     * Aufwärtshieb, Auslaufen), auf `interval` Sekunden gerafft; `hitAt` ist die Sekunde im Clip, in der die rechte Kralle vorn ist.
+     */
+    klaue: { interval: 0.9, damage: 15, reach: 3.2, arc: 2.2, clipFrom: 0.45, clipTo: 1.65, hitAt: 1.08 },
+    /**
+     * Krähenwelle: Ein Schwarm von `crows` Krähen fliegt in `rows` Reihen mit `speed` m/s durch eine Bahn der Breite `width` auf die Figur zu, wie sie beim
+     * Beginn stand (die Bahn wird am Boden angekündigt, wer seitlich aus ihr tritt, bleibt heil). Wen der Schwarm streift (`radius` Meter um eine Krähe),
+     * erleidet einmal je Welle `damage`. Alle `cooldown` Sekunden (vom Beginn an gezählt), nur aus `minDistance` bis `maxDistance` Metern. Die Animation
+     * „Skill_03“ dauert 1,633 s und läuft in `seconds` Sekunden (1,7); in der Sekunde `releaseAt` des Clips fliegen die Krähen los. Sie fliegen
+     * höchstens `length` Meter weit.
+     */
+    welle: {
+      cooldown: 4,
+      damage: 30,
+      seconds: 1.7,
+      releaseAt: 1.05,
+      minDistance: 3.5,
+      maxDistance: 24,
+      width: 6,
+      length: 30,
+      speed: 16,
+      crows: 28,
+      rows: 4,
+      radius: 0.7,
+    },
+    /**
+     * Krähenruf: Alle `cooldown` Sekunden (vom Beginn an gezählt) ruft er, die Animation „Kraehenruf“ dauert `seconds` Sekunden, und in der Sekunde
+     * `callAt` erschallt der Ruf: Jeder andere Gegner (auch die anderen Bosse) im Umkreis von `radius` Metern läuft `duration` Sekunden lang `speed`-mal so
+     * schnell (2 = 100 % schneller; ein zweiter Ruf setzt die Zeit nur zurück). Der Krähenkönig selbst wird nicht schneller.
+     */
+    ruf: { cooldown: 8, seconds: 1.8, callAt: 0.72, radius: 25, speed: 2, duration: 5 },
+  },
+  /**
    * Gold: Münzen aus Gegnern, Sold für die überlebte Zeit und die Siegprämie. Es bezahlt zwischen den Nächten beim Händler
    * Gegenstände und Reiter der Truhe (game/ausruestung.ts). Was eine Gegnerart fallen lässt, steht bei ihr (`gold`).
    * Alle Beträge sind Gold vor dem Goldfaktor der Figur (Eigenschaft „Gold“ der Gegenstände).

@@ -2,7 +2,7 @@
 
 Ein 3D-Survivor-like in der Spielwelt von **Die Alte Ordnung** (DAO). Eine Nacht dauert 15 Minuten:
 Von der Abendglocke bis zum Sonnenaufgang hält sich die Spielfigur im Licht, entzündet Feuerschalen,
-wehrt die Horde ab und widersteht dem Staub und der Finsternis. Nach fünf Minuten erscheint der Stachelträger, gegen Ende der Nacht der Verschlinger.
+wehrt die Horde ab und widersteht dem Staub und der Finsternis. Nach fünf Minuten erscheint der Stachelträger, nach acht der Krähenkönig, gegen Ende der Nacht der Verschlinger.
 Wer bis zum Sonnenaufgang überlebt, gewinnt.
 
 Das Spiel ist ein früher Prototyp. Es gibt drei Klassen (Kämpfer, Wildnisläufer, Magier) mit je sieben Fertigkeiten
@@ -145,7 +145,7 @@ src/
   game/               Spiellogik und Darstellung (siehe unten)
   ui/                 hud.ts: Anzeigen, Auswahlkarten, Ende; menus.ts: Startbildschirm, Pause, Optionen, Statistik, Anleitung, Rückfragen; statistikView.ts und statistik.css: die Anzeige der Statistik; lagerView.ts und lager.css: Lager (Ausrüstung, Truhe und Händler)
   tools/              Entwicklungswerkzeuge: Messlauf, Gegenstände (`__items`), Fertigkeiten-Unterbau (`__skills`) und Modell-Prüfer
-tools/                Skripte außerhalb des Spiels (Blender: Modelle verkleinern, Priester und Mantelträger animieren, Stachelschwein riggen und animieren, Schild erzeugen; Python: Klänge erzeugen, Sor-Symbol und Favicon aufbereiten, Gegenstandsbilder freistellen, Spielfiguren aufbereiten; SQL: die Sammelstelle der Statistik in Supabase einrichten, `supabase/statistik.sql`; Shell: Upload auf die eigene Domäne, `sftp-hochladen.sh`)
+tools/                Skripte außerhalb des Spiels (Blender: Modelle verkleinern, Priester und Mantelträger animieren, Stachelschwein riggen und animieren, Schild erzeugen; Python: Klänge erzeugen, Sor-Symbol und Favicon aufbereiten, Gegenstandsbilder freistellen, Spielfiguren und den Krähenkönig aufbereiten; SQL: die Sammelstelle der Statistik in Supabase einrichten, `supabase/statistik.sql`; Shell: Upload auf die eigene Domäne, `sftp-hochladen.sh`)
 .github/workflows/    GitHub Actions: Veröffentlichung auf GitHub Pages und auf die eigene Domäne (pages.yml)
 ```
 
@@ -161,6 +161,7 @@ Wichtige Teile von `src/game/`:
 | `effects.ts`, `strips.ts`, `particles.ts`, `props.ts` | Wie die Angriffe aussehen                        |
 | `enemies.ts`, `boss.ts`, `threats.ts` | Horde, Verschlinger und die Zauber der Gegner                    |
 | `stachelboss.ts`, `quills.ts`  | Der Stachelträger (zweiter Boss, siehe [Der Stachelträger](#der-stachelträger)) und seine Stacheln |
+| `kraehenkoenig.ts`, `kraehen.ts` | Der Krähenkönig (Zwischenboss in Minute 8, siehe [Der Krähenkönig](#der-krähenkönig)) und sein Krähenschwarm |
 | `progression.ts`               | Stufen, Stärkungen und die Segen der Höheren Mächte                     |
 | `boerse.ts`, `coins.ts`        | Die Börse (das Gold im Spielstand) und die Münzen, die das Gold bringen |
 | `nights.ts`, `grade.ts`        | Die Nachtarten mit ihren Regeln; die Grade der Nächte (siehe [Nachtarten](#nachtarten)) |
@@ -315,6 +316,33 @@ hatte er ihn in 220 s nur beim Kämpfer auf 67 %, bei den anderen Klassen kaum u
 **Tests und Ausbau.** Das Modell, seine Animationen („Stehen“, „Laufen“, „Stachelwurf“, „Stachelwurf2“, „Stachelsalve“, „Tod“) und deren Zeiten stehen in `public/models/stachelschwein.glb` und `CONFIG.stachelboss`; die Stacheln liegen in einem festen Vorrat von 80 Instanzen
 (`quills.ts`), im Kampf entsteht nichts Neues. Die Töne sind vorerst die vorhandenen Dateien unter neuen Ereignisnamen (`stachelboss.erscheint`, `.wurf`, `.salve`, `.einschlag`, `.festgesetzt`, `.rage`, `.faellt`; sie lassen sich in `audio.json` austauschen).
 
+## Der Krähenkönig
+
+Der Zwischenboss erscheint in Minute 8 (Sekunde 480, `CONFIG.kraehenkoenig.from`) am Rand des Bildes, noch vor dem Verschlinger. Er ist ein Nahkämpfer mit zwei Fernangriffen: Er geht auf die Figur zu, bis sie näher ist als 2,4 m (`stand`),
+und greift an, sobald er sie ansieht (wer hinter ihm läuft, hat Zeit). Wie die anderen Bosse ist er für die Angriffe der Figur ein Gegner wie jeder andere; er lässt sich verlangsamen (bis 70 % Tempo, `CONFIG.boss.slowFloor`), aber nicht festhalten.
+Hat er mehrere Angriffe bereit, wählt er in dieser Reihenfolge: Ruf, Welle, Hieb.
+
+| Angriff | Ablauf | Zahlen (`CONFIG.kraehenkoenig`) |
+| ------- | ------ | ------------------------------- |
+| **Krallenhieb** (Standardangriff, Animation `Charged_Upward_Slash`) | Er holt zum Hieb aus; vor ihm steht ein Fächer als Warnung am Boden. Wer beim Treffer noch darin steht, wird getroffen. Wer sich seitlich oder nach hinten bewegt, weicht aus. | alle 0,9 s, 15 Schaden, Reichweite 3,2 m, Fächer von 126° |
+| **Krähenwelle** (Animation `Skill_03`) | Er kündigt eine Bahn an (blauer Streifen mit Pfeilspitzen, sie zeigt auf die Figur und bleibt dann stehen), wirft die Arme nach vorn, und ein Schwarm von 28 Krähen in vier gestaffelten Reihen stürmt wellenförmig durch die Bahn. Wer in der Bahn steht, wird einmal je Welle getroffen; wer aus ihr heraustritt, bleibt unverletzt. | alle 4 s, 30 Schaden, Ausführung 1,7 s (der Schwarm startet nach 1,05 s), Ziel 3,5 bis 24 m entfernt, Bahn 6 m breit und 30 m lang, 16 m/s |
+| **Krähenruf** (Animation `Kraehenruf`, selbst erstellt) | Er wirft den Kopf in den Nacken und reißt die Arme wie Flügel auf; ein roter Ring läuft über den Boden. Alle Gegner im Umkreis, auch die anderen Bosse, laufen 5 s lang doppelt so schnell und glühen dabei rötlich. Er selbst bleibt unberührt. Ein neuer Ruf erneuert die 5 s, sie addieren sich nicht. | alle 8 s, 25 m Umkreis, Tempo +100 %, 5 s, Ausführung 1,8 s (der Ruf erschallt nach 0,72 s) |
+
+Die Wartezeit zählt vom Beginn des Angriffs, nicht von seinem Ende. Der erste Ruf kommt 5 s, die erste Welle 3 s nach seinem Erscheinen.
+
+**Leben:** 3200 (Stachelträger 2000, Verschlinger 4500); es wächst wie das der anderen Bosse mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; wie der Stachelträger lässt er keine Kiste fallen.
+
+**Was Auftrag und was Auslegung ist.** Vorgegeben waren Name, Zeitpunkt, die drei Angriffe mit ihren Animationen, Wartezeiten, Schaden und die Wirkung des Rufs. Alles andere sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht):
+
+- „0,9 Geschwindigkeit“ beim Krallenhieb ist als ein Hieb alle 0,9 Sekunden gelesen (so bestätigt). Die Animation läuft dazu auf den Abschnitt von 0,45 s bis 1,65 s gerafft, die Kralle ist nach rund 0,47 s vorn.
+- Leben, Beute, Reichweite des Hiebs, Maße der Bahn und Tempo der Krähen, Tempo des Bosses (3 m/s, wie der Stachelträger) und die Zeit bis zum ersten Angriff sind geschätzt.
+- Die Welle zielt auf die Figur beim Beginn der Ankündigung; die Bahn bleibt dann stehen, damit die Figur ausweichen kann (wie die Fläche der Stachelsalve). Der Schwarm ist ein einziger Treffer je Welle, sonst würde jede Krähe einzeln zählen.
+- Der Ruf wirkt auch auf den Verschlinger und den Stachelträger (sie gehen doppelt so schnell, `hasteOf` in `enemies.ts`), nicht aber auf den König selbst. Die Meldung „Der Krähenruf: Die Horde rast“ erscheint nur beim ersten Ruf.
+- Die Töne sind vorerst vorhandene Dateien unter neuen Ereignisnamen (`kraehenkoenig.erscheint`, `.klaue`, `.welle`, `.ruf`, `.faellt`; sie lassen sich in `audio.json` austauschen).
+
+**Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Hast der Gegner ist ein Zähler am Gegner (`Enemy.haste`); im Kampf entsteht nichts Neues.
+Der Messlauf weicht der angekündigten Bahn aus, erreicht Minute 8 mit seiner Automatik-Figur aber derzeit nicht (in der Probe vor diesem Stand fiel sie nach 281, 395 und 404 s, noch bevor irgendein Boss kam); die Werte des Königs sind darum ungeprüfte Startwerte. Er trägt die Felder `kraehenkoenig`, `kraehenkoenigFall`, `kraehenkoenigSchaden`, `kraehenkoenigRufe`, `kraehenkoenigHiebe` und `kraehenkoenigWellen` ins Ergebnis ein.
+
 ## Statistik
 
 Jede Nacht, die endet, hinterlässt einen kleinen Datensatz (`RunRecord` in `src/core/statistik.ts`): Klasse, Nachtart und Grad, Ausgang (Sonnenaufgang, gefallen oder abgebrochen),
@@ -382,7 +410,7 @@ Das Gold gehört allen Klassen gemeinsam (eine Geldbörse). Gegenstände gehöre
 - *Münzen aus Gegnern.* Jede Gegnerart lässt mit einer Wahrscheinlichkeit eine Münze fallen (der Schänder oft für 1 Gold, der Troll
   meist für 5). Die Münzen fliegen wie die Edelsteine zur Figur, sobald sie im Sammelradius liegen. Kupfer, Silber und Gold der Münze
   sagen nur, wie viel sie wert ist (ab 5 und ab 25 Gold).
-- *Der Verschlinger* lässt beim Sturz einen Kranz von Münzen fallen, *der Stachelträger* einen kleineren (`CONFIG.stachelboss.coins` Münzen zu je `coinValue` Gold).
+- *Der Verschlinger* lässt beim Sturz einen Kranz von Münzen fallen, *der Stachelträger* einen kleineren (`CONFIG.stachelboss.coins` Münzen zu je `coinValue` Gold), *der Krähenkönig* einen ähnlichen (`CONFIG.kraehenkoenig.coins` Münzen zu je 10 Gold).
 - *Sold:* Gold für jede volle Minute, die man überlebt hat.
 - *Prämie* bei Sonnenaufgang.
 - *Tod:* Wer fällt, behält den Anteil `deathKeep` des Ertrags. Jetzt ist er 1: Wer fällt, behält alles. Ein kleinerer Wert macht aus
@@ -850,7 +878,7 @@ Browser spielen erst nach der ersten Eingabe Ton ab: Bis zur ersten Taste oder d
 - **In der Finsternis werden Geräusche gedämpft**, so wie es `finsternis.md` beschreibt („Schritte werden zu Flüstern und Rufe verhallen nach wenigen Metern“):
   In einer Schwade sinkt die Grenzfrequenz, die Lautstärke und die Reichweite; auch die Musik wird dumpf, und ein tiefes Brummen setzt ein.
   Töne, die in einer Schwade entstehen, klingen auch von außen dumpf.
-- Die Musik folgt dem Spiel: Startbildschirm und Klassenwahl, Nacht, dichtere Nacht ab der 8. Minute, Boss (solange der Stachelträger oder der Verschlinger lebt), danach ein kurzes Stück für Sieg oder Niederlage.
+- Die Musik folgt dem Spiel: Startbildschirm und Klassenwahl, Nacht, dichtere Nacht ab der 8. Minute, Boss (solange der Stachelträger, der Krähenkönig oder der Verschlinger lebt), danach ein kurzes Stück für Sieg oder Niederlage.
   In der Pause und bei der Wahl einer Stärkung tritt sie zurück.
 - Alle Zahlen der Abmischung stehen in `CONFIG.audio` (`src/config.ts`).
 
@@ -897,6 +925,11 @@ Dateien mit gleichem Namen. Neu erzeugte OGG-Dateien nur einchecken, wenn sich d
   die Leuchtkarte und die Metall/Rauheit-Karte fallen weg, das Material bekommt eine feste Rauheit (`--rauheit`). Es braucht kein Blender, nur Python 3 mit Pillow und NumPy:
   `python tools/baum-aufbereiten.py baum-original.glb public/models/welt/baum-tot.glb`. Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
   Zahl, Höhe (die Datei misst 3 m, im Spiel stehen die Bäume 7,8 bis 10,2 m hoch) und Hindernisradius der Bäume stehen unter `CONFIG.scenery.trees`; sie laufen wie Felsen und Totholz durch die Kacheln der Kulisse (`src/game/scenery.ts`).
+- **Krähenkönig aufbereiten**: `tools/kraehenkoenig-aufbereiten.py` macht aus dem Meshy-Export des Krähenkönigs (Autorig mit 75 Knochen, 18 MB, drei 2048er-PNG-Texturen) die Spieldatei `public/models/kraehenkoenig.glb` (7,5 MB):
+  Die Texturen werden 1024 Pixel groß (Farbe und Metall/Rauheit als JPEG, die Normalenkarte bleibt PNG), und zu den mitgelieferten Clips (`Walking`, `Running`, `Charged_Upward_Slash`, `Skill_03`, `Dead`) kommen zwei neue:
+  `Stehen` (ruhige Schleife mit Rabenzucken des Kopfes) und `Kraehenruf` (Ausholen, Kopf in den Nacken, Arme wie Flügel nach oben, Zittern). Die Clips entstehen aus Zahlen: je Zeitpunkt eine Drehung je Knochen um eine Achse der Welt auf der Ruhepose;
+  es braucht kein Blender, nur Python 3 mit Pillow und NumPy: `python tools/kraehenkoenig-aufbereiten.py kraehenkoenig-original.glb public/models/kraehenkoenig.glb`. Der Augenblick des Rufs (`RUF_ZEITPUNKT`) steht im Skript und in `CONFIG.kraehenkoenig.ruf.callAt` und muss zusammenpassen.
+  Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
 - **Sor-Symbol und Favicon**: Das Symbol (`public/sor-symbol.png`, durchsichtiger Hintergrund) steht über dem Titel des Startbildschirms.
   `tools/symbol-erzeugen.py` schneidet es zu und erzeugt daraus `public/favicon.ico` (16, 32 und 48 Pixel); es braucht Python mit Pillow
   (`python tools/symbol-erzeugen.py`, oder mit dem Pfad eines neuen Quellbilds als Argument).

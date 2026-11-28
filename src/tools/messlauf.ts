@@ -63,6 +63,16 @@ interface Internals {
     enemy: Enemy | null;
     quills: { zones: { x: number; z: number; radius: number }[]; roots: number };
   };
+  kraehenkoenig: {
+    appeared: boolean;
+    slain: boolean;
+    slainAt: number;
+    enemy: Enemy | null;
+    calls: number;
+    clawHits: number;
+    lane: { active: boolean; x: number; z: number; heading: number };
+    kraehen: { hits: number };
+  };
   zones: {
     islands: { x: number; z: number; state: 'unlit' | 'burning' | 'spent' }[];
     zoneAt(x: number, z: number): Zone;
@@ -156,6 +166,13 @@ export interface NightResult {
   stachelbossFall: number;
   stachelbossSchaden: number;
   festgesetzt: number;
+  /** Was aus dem Krähenkönig wurde (wie `boss`), die Sekunde seines Falls, der Schaden, den er der Figur zufügte, wie oft er rief und wie oft Hieb und Welle trafen. */
+  kraehenkoenig: string;
+  kraehenkoenigFall: number;
+  kraehenkoenigSchaden: number;
+  kraehenkoenigRufe: number;
+  kraehenkoenigHiebe: number;
+  kraehenkoenigWellen: number;
   /** Die Segen, die in dieser Nacht gewählt wurden. */
   segen: string[];
   /** Gold, das die Nacht der Geldbörse eingebracht hat (Münzen, Sold und Prämie; ohne den Verkauf überzähliger Gegenstände). */
@@ -241,6 +258,13 @@ function steer(g: Internals, style: Style, previous: number, out: MoveVector): n
     for (const zone of g.stachelboss.quills.zones) {
       if (Math.hypot(px - zone.x, pz - zone.z) < zone.radius + 0.6) value -= 5;
     }
+    // Ebenso aus der angekündigten Bahn der Krähenwelle: ein Streifen von der Brust des Königs aus, `length` lang und `width` breit.
+    const lane = g.kraehenkoenig.lane;
+    if (lane.active) {
+      const along = (px - lane.x) * Math.sin(lane.heading) + (pz - lane.z) * Math.cos(lane.heading);
+      const across = (px - lane.x) * Math.cos(lane.heading) - (pz - lane.z) * Math.sin(lane.heading);
+      if (along > -1 && along < CONFIG.kraehenkoenig.welle.length && Math.abs(across) < CONFIG.kraehenkoenig.welle.width / 2 + 0.8) value -= 5;
+    }
     if (island) value -= (Math.hypot(island.x - px, island.z - pz) / 10) * lightPull;
     const fromCenter = Math.hypot(px, pz);
     if (fromCenter > CONFIG.world.radius - 10) value -= (fromCenter - (CONFIG.world.radius - 10)) * 0.8;
@@ -314,6 +338,12 @@ async function playNight(
     stachelbossFall: 0,
     stachelbossSchaden: 0,
     festgesetzt: 0,
+    kraehenkoenig: 'nicht erschienen',
+    kraehenkoenigFall: 0,
+    kraehenkoenigSchaden: 0,
+    kraehenkoenigRufe: 0,
+    kraehenkoenigHiebe: 0,
+    kraehenkoenigWellen: 0,
     segen: [],
     gold: 0,
     beute: { normal: 0, selten: 0, rar: 0, legendaer: 0 },
@@ -374,6 +404,7 @@ async function playNight(
       result.erlittenerSchaden += before - this.hp;
       result.treffer++;
       if (attacker && attacker.type === CONFIG.stachelboss.type) result.stachelbossSchaden += before - this.hp;
+      if (attacker && attacker.type === CONFIG.kraehenkoenig.type) result.kraehenkoenigSchaden += before - this.hp;
     }
   };
   const move: MoveVector = { x: 0, y: 0 };
@@ -453,6 +484,11 @@ async function playNight(
   result.stachelboss = g.stachelboss.slain ? 'erschlagen' : g.stachelboss.appeared ? 'überlebt' : 'nicht erschienen';
   result.stachelbossFall = g.stachelboss.slain ? Math.round(g.stachelboss.slainAt) : 0;
   result.festgesetzt = g.stachelboss.quills.roots;
+  result.kraehenkoenig = g.kraehenkoenig.slain ? 'erschlagen' : g.kraehenkoenig.appeared ? 'überlebt' : 'nicht erschienen';
+  result.kraehenkoenigFall = g.kraehenkoenig.slain ? Math.round(g.kraehenkoenig.slainAt) : 0;
+  result.kraehenkoenigRufe = g.kraehenkoenig.calls;
+  result.kraehenkoenigHiebe = g.kraehenkoenig.clawHits;
+  result.kraehenkoenigWellen = g.kraehenkoenig.kraehen.hits;
   result.segen = g.progression.blessed.map((segen) => segen.name);
   result.gold = g.boerse.gold - goldBefore - soldGold;
   for (const weapon of g.arsenal.owned) {

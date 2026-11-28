@@ -41,7 +41,7 @@ export interface Enemy {
   strikeIn: number;
   /** Radius der Finsternis, die er mit sich trägt; 0 = keine. */
   mantle: number;
-  /** Bewegt sich nicht von selbst: Der Verschlinger wird von boss.ts geführt, der Stachelträger von stachelboss.ts. */
+  /** Bewegt sich nicht von selbst: Die Bosse werden von boss.ts, stachelboss.ts und kraehenkoenig.ts geführt. */
   driven: boolean;
   /** Wie lange er ohne Unterbrechung im Glutkreis des Magiers steht (Sekunden) und wann er zuletzt darin war (Spielzeit); Glut formen, Rang 4. */
   scorch: number;
@@ -52,6 +52,8 @@ export interface Enemy {
   thunderUntil: number;
   /** Faktor auf jeden Schaden, den er erleidet; 1 für alle, nur die Aura des Stachelträgers senkt ihn (stachelboss.ts). */
   guard: number;
+  /** Restsekunden des Krähenrufs: Solange sie laufen, ist er schneller (`hasteOf`, `CONFIG.kraehenkoenig.ruf`); 0 = ohne Ruf. */
+  haste: number;
 }
 
 /** Was die Horde dem Spiel meldet. */
@@ -87,7 +89,12 @@ interface Horde {
 }
 
 const TYPES = CONFIG.enemies.types;
-const LARGEST_RADIUS = Math.max(CONFIG.boss.type.radius, CONFIG.stachelboss.type.radius, ...TYPES.map((type) => type.radius));
+const LARGEST_RADIUS = Math.max(
+  CONFIG.boss.type.radius,
+  CONFIG.stachelboss.type.radius,
+  CONFIG.kraehenkoenig.type.radius,
+  ...TYPES.map((type) => type.radius),
+);
 /** Jedes Bodenfeld kann ein Köder sein, mehr als Felder gibt es nie. */
 const LURE_CAPACITY = CONFIG.skills.maxFields;
 const WHITE = new THREE.Color(0xffffff);
@@ -95,6 +102,8 @@ const WHITE = new THREE.Color(0xffffff);
 const HELD = new THREE.Color(0x8d99a8);
 /** Wer gerade wirkt, schimmert kalt. */
 const CASTING = new THREE.Color(0x9fb4ff);
+/** Wen der Krähenruf antreibt, glüht rötlich: Er ist jetzt doppelt so schnell. */
+const HASTED = new THREE.Color(0xff6a42);
 /** So lange zerfällt ein erschlagener Gegner zu Staub. */
 const FADE_SECONDS = 0.5;
 /** Ein Treffer lässt die Figur kurz aufleuchten: Faktor auf ihre Farbe. */
@@ -106,6 +115,11 @@ const CAST_END = 0.999;
 const PLACEHOLDER_CLIP: HordeClip = { start: 0, frames: 1, seconds: 1 };
 const pose = new THREE.Object3D();
 const tint = new THREE.Color();
+
+/** Faktor auf das Tempo eines Gegners: der des Krähenrufs, solange er wirkt, sonst 1. Die Bosse rechnen ihn in ihr Gehen ein. */
+export function hasteOf(enemy: Enemy): number {
+  return enemy.haste > 0 ? CONFIG.kraehenkoenig.ruf.speed : 1;
+}
 
 /** Gegnerwellen: erzeugen, verfolgen, auseinanderhalten, zeichnen. */
 export class Enemies {
@@ -253,7 +267,8 @@ export class Enemies {
       const status = enemy.status;
       const held = status.hold.time > 0;
       const afraid = status.fear.time > 0;
-      const speed = enemy.type.speed * this.speedFactor * slowFactor(status);
+      const speed = enemy.type.speed * this.speedFactor * slowFactor(status) * hasteOf(enemy);
+      if (enemy.haste > 0) enemy.haste = Math.max(0, enemy.haste - dt);
       const rate = attackRate(status);
       const silenced = status.silence.time > 0;
       if (status.live > 0) {
@@ -269,7 +284,7 @@ export class Enemies {
       enemy.z += enemy.pushZ * dt;
       enemy.pushX *= pushDecay;
       enemy.pushZ *= pushDecay;
-      // Die Bosse führen boss.ts und stachelboss.ts: Sie laufen, stürmen, schlagen und werfen nach eigenen Regeln.
+      // Die Bosse führen boss.ts, stachelboss.ts und kraehenkoenig.ts: Sie laufen, stürmen, schlagen und werfen nach eigenen Regeln.
       if (enemy.driven) continue;
 
       let dx = playerX - enemy.x;
@@ -523,12 +538,14 @@ export class Enemies {
       maxHp: hp,
       thunderUntil: 0,
       guard: 1,
+      haste: 0,
     };
     enemy.type = type;
     enemy.hp = hp;
     enemy.maxHp = hp;
     enemy.thunderUntil = 0;
     enemy.guard = 1;
+    enemy.haste = 0;
     enemy.pushX = 0;
     enemy.pushZ = 0;
     enemy.flash = 0;
@@ -663,12 +680,14 @@ export class Enemies {
       tint.copy(WHITE);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.6).multiplyScalar(1.6);
+      if (enemy.haste > 0) tint.lerp(HASTED, 0.55);
       tint.multiplyScalar(1 + FLASH_GAIN * enemy.flash);
     } else {
       pose.scale.setScalar(enemy.type.scale * grow * (1 - enemy.fade));
       tint.set(enemy.type.color);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.7);
+      if (enemy.haste > 0) tint.lerp(HASTED, 0.55);
       tint.lerp(WHITE, enemy.flash);
     }
     pose.updateMatrix();

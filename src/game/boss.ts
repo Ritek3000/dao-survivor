@@ -14,7 +14,7 @@ import { audio } from '../audio';
 import { CONFIG } from '../config';
 import type { Random } from '../core/random';
 import { extendShader, swallowedByFinsternis } from './darkness';
-import type { Enemies, Enemy } from './enemies';
+import { hasteOf, type Enemies, type Enemy } from './enemies';
 import type { BossModel } from './models';
 import type { Player } from './player';
 import { clearStatus, slowFactor } from './status';
@@ -289,7 +289,7 @@ export class Boss {
         // Er geht dorthin, wohin er blickt; steht die Spielfigur seitlich, dreht er sich erst.
         const facing = Math.cos(wrap(toPlayer - this.heading));
         const touching = TYPE.radius + CONFIG.player.radius + 0.3;
-        const speed = TYPE.speed * slowFactor(enemy.status, BOSS.slowFloor) * Math.max(0, facing);
+        const speed = TYPE.speed * slowFactor(enemy.status, BOSS.slowFloor) * hasteOf(enemy) * Math.max(0, facing);
         if (distance > touching && speed > 0.3) {
           enemy.x += Math.sin(this.heading) * speed * dt;
           enemy.z += Math.cos(this.heading) * speed * dt;
