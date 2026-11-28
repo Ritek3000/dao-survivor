@@ -526,7 +526,7 @@ in `Ausruestung` (er ändert Gold, Gegenstände und Angebot in einem Zug), die B
 - *Die Kiste des Verschlingers:* Wer ihn erschlägt, bekommt eine Kiste mit 3 Gegenständen (kein Normal: 45 % Selten, 42 % Rar, 13 % Legendär).
   Der **Pech-Schutz** hebt die Chance auf Legendäres in der nächsten Kiste um 5 Prozentpunkte je Gegenstand, für jede Kiste, die ohne Legendäres
   blieb (zu Lasten von Selten); nach einem Legendären fällt sie auf 13 % zurück. Im Schnitt kommt so nach gut zwei Kisten ein Legendäres. Der Zähler
-  liegt im Spielstand (`items.pity`), damit ein Neuladen die Kiste nicht neu würfelt. Es gibt noch kein Modell für die Kiste; sie ist ein Platzhalter aus Quadern.
+  liegt im Spielstand (`items.pity`), damit ein Neuladen die Kiste nicht neu würfelt. Die Kiste ist das Modell `public/models/welt/truhe.glb` (Saphir-Truhe): Sie wächst aus dem Boden, der Deckel schwingt um ein Scharnier an der Rückseite auf (er federt kurz über den Winkel hinaus zurück), der Saphir leuchtet, und die Gegenstände springen heraus. Fehlt die Datei, steht ein Platzhalter aus Quadern da, der sich ebenso öffnet. Breite und Öffnungswinkel stehen in `CONFIG.loot.chest`.
 - *Zur Figur:* Gefallene Gegenstände liegen einen Augenblick unter einem Lichtstrahl in der Farbe der Seltenheit (mit eigenem Klang) und fliegen
   dann der Figur zu, wo sie auch steht; so geht auch der Fund kurz vor Sonnenaufgang nicht verloren. Rare und legendäre Funde meldet das Spiel im Bild.
   Neben dem Geldbeutel zählt ein Stein in der Farbe des besten Funds die Gegenstände dieser Nacht.
@@ -886,6 +886,11 @@ Dateien mit gleichem Namen. Neu erzeugte OGG-Dateien nur einchecken, wenn sich d
   Pillow und NumPy. So entstanden die drei Frauen:
   `python tools/helden-aufbereiten.py kaempferin-original.glb public/models/kaempferin.glb --clip-aus public/models/kaempfer.glb --clip Idle_02 --ohne Idle`
   (ebenso `wildnislaeuferin`; bei der Magierin zusätzlich `--clip mage_soell_cast`). Die schweren Originale gehören wie die der Männer nicht ins Repository.
+- **Truhe aufbereiten**: `tools/truhe-aufbereiten.py` macht aus dem Meshy-Export der Truhe (ein einziges geschlossenes Netz, vier 2048er-Texturen) die Spieldatei:
+  Es schneidet das Netz an einer waagerechten Ebene (`--schnitt`, unter dem Messingband am Deckelrand) in `Korpus` und `Deckel`, teilt die Dreiecke an der
+  Schnittkante sauber (Texturkoordinaten und Normalen bleiben), legt den Drehpunkt des Deckels ans hintere Ende der Schnittebene, setzt einen leeren Knoten `Saphir`,
+  bringt die Truhe auf Meter (`--breite`), die Füße auf Höhe 0 und die Texturen auf 1024 Pixel (die Leuchtkarte fällt weg, Metall braucht das Spiel nicht). Es braucht kein Blender, nur Python 3 mit Pillow und NumPy:
+  `python tools/truhe-aufbereiten.py truhe-original.glb public/models/welt/truhe.glb`. Das Original (11 MB) gehört wie die anderen Meshy-Dateien nicht ins Repository.
 - **Sor-Symbol und Favicon**: Das Symbol (`public/sor-symbol.png`, durchsichtiger Hintergrund) steht über dem Titel des Startbildschirms.
   `tools/symbol-erzeugen.py` schneidet es zu und erzeugt daraus `public/favicon.ico` (16, 32 und 48 Pixel); es braucht Python mit Pillow
   (`python tools/symbol-erzeugen.py`, oder mit dem Pfad eines neuen Quellbilds als Argument).
