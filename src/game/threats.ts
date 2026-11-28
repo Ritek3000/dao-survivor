@@ -20,6 +20,8 @@ const DARK_DUST = 0x3a3d4c;
 /** Die Warnfarbe der Stachelsalve: glühendes Orange, damit sie sich vom kalten Blau der Finsternis abhebt. */
 const WARNING = 0xff9a45;
 const WARNING_SOFT = 0xb85a22;
+/** Der Krähenruf glüht in der Farbe, in der die Angetriebenen schimmern (`enemies.ts`: `HASTED`). */
+const CALL = 0xff6a42;
 const WHITE = new THREE.Color(1, 1, 1);
 const TAU = Math.PI * 2;
 
@@ -156,6 +158,16 @@ export class Threats {
   marker(x: number, z: number, radius: number, seconds: number): void {
     this.strips.spawn({ look: 'glow', x, z, inner: 0, outer: radius, y: 0.05, color: WARNING_SOFT, opacity: 0.3, life: seconds });
     this.strips.spawn({ look: 'sogrand', x, z, inner: 0, outer: radius, y: 0.07, color: WARNING, opacity: 0.8, life: seconds });
+  }
+
+  /**
+   * Der Krähenruf des Krähenkönigs: Ein glühender Ring und eine Welle aus Staub laufen in `seconds` Sekunden von (x, z) bis `radius` Meter nach außen.
+   * Wer darin steht, wird schneller (siehe `Enemy.haste`); der Ring selbst tut der Figur nichts.
+   */
+  call(x: number, z: number, radius: number, seconds: number): void {
+    const front = Math.max(1, radius - 1.4);
+    this.strips.spawn({ look: 'ring', x, z, inner: 0.6, outer: 1.4, innerTo: front, outerTo: radius, y: 0.12, color: CALL, opacity: 0.75, life: seconds });
+    this.strips.spawn({ look: 'dustring', x, z, inner: 0.4, outer: 2.5, innerTo: radius * 0.7, outerTo: radius, color: DARK_DUST, opacity: 0.9, life: seconds });
   }
 
   /** Risse im Boden um die Füße der Figur, solange Stacheln sie festhalten. */

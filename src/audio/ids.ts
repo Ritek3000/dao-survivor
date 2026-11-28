@@ -64,7 +64,13 @@ export type SoundId =
   | 'stachelboss.festgesetzt'
   | 'stachelboss.rage'
   | 'stachelboss.aura'
-  | 'stachelboss.faellt';
+  | 'stachelboss.faellt'
+  // Krähenkönig: Erscheinen, Krallenhieb, Krähenwelle (der Schwarm fliegt los), Krähenruf, Sturz
+  | 'kraehenkoenig.erscheint'
+  | 'kraehenkoenig.klaue'
+  | 'kraehenkoenig.welle'
+  | 'kraehenkoenig.ruf'
+  | 'kraehenkoenig.faellt';
 
 /** Dauerklänge, deren Lautstärke das Spiel laufend nachführt. */
 export type LoopId = 'feuer.knistern' | 'wind.nacht' | 'finsternis.brummen';

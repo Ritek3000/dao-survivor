@@ -44,6 +44,7 @@ import { applyNightStats, NIGHTS, rulesAt, USUAL_NIGHT, type NightDef, type Nigh
 import { Pickups } from './pickups';
 import { Player } from './player';
 import { Progression, SEGEN_EVERY_LEVELS, UPGRADES } from './progression';
+import { Kraehenkoenig } from './kraehenkoenig';
 import { Stachelboss } from './stachelboss';
 import { Threats } from './threats';
 import { MAX_RANK, weaponById } from './weapons';
@@ -133,6 +134,7 @@ export class Game {
   private readonly threats = new Threats();
   private readonly boss = new Boss();
   private readonly stachelboss = new Stachelboss();
+  private readonly kraehenkoenig = new Kraehenkoenig();
   private readonly dust = new Dust();
   private readonly rig = new CameraRig();
   private readonly move: MoveVector = { x: 0, y: 0 };
@@ -250,6 +252,8 @@ export class Game {
       this.boss.group,
       this.stachelboss.group,
       this.stachelboss.quills.group,
+      this.kraehenkoenig.group,
+      this.kraehenkoenig.kraehen.group,
       this.pickups.group,
       this.coins.group,
       this.drops.group,
@@ -322,6 +326,7 @@ export class Game {
     for (const [type, model] of models.hordes) this.enemies.setModel(type, model);
     this.boss.setModel(models.boss);
     this.stachelboss.setModel(models.stachelboss);
+    this.kraehenkoenig.setModel(models.kraehenkoenig);
     this.chest.setModel(models.chest);
     this.world.dress(models.props);
     this.zones.setModel(models.props.get(CONFIG.islands.model.file) ?? null);
@@ -369,6 +374,7 @@ export class Game {
         this.player.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.boss.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.stachelboss.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
+        this.kraehenkoenig.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.arsenal.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         if (this.input.wasPressed('confirm')) this.openSelect();
         else if (this.input.wasPressed('lager')) this.openLagerFromMenu();
@@ -403,6 +409,7 @@ export class Game {
     this.callHorde(dt);
     this.boss.update(dt, this.time, this.player, this.enemies, this.threats, this.world, this.random);
     this.stachelboss.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
+    this.kraehenkoenig.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
     this.fields.update(dt);
     this.threats.update(dt, this.player, this.zones);
     this.reportBoss();
@@ -471,6 +478,9 @@ export class Game {
     const stachel = this.stachelboss.consumeEvent();
     if (stachel === 'erschienen') this.hud.announce(`${CONFIG.stachelboss.name} kommt`);
     else if (stachel === 'rage') this.hud.announce(`${CONFIG.stachelboss.name} gerät in Rage`);
+    const kraehen = this.kraehenkoenig.consumeEvent();
+    if (kraehen === 'erschienen') this.hud.announce(`${CONFIG.kraehenkoenig.name} kommt`);
+    else if (kraehen === 'ruf') this.hud.announce('Der Krähenruf: Die Horde rast');
     if (this.threats.quenched > 0) {
       this.threats.quenched = 0;
       this.hud.announce('Die Feuer erlöschen');
@@ -523,6 +533,10 @@ export class Game {
     death: (enemy) => {
       if (enemy === this.stachelboss.enemy) {
         this.stachelbossFalls(enemy);
+        return;
+      }
+      if (enemy === this.kraehenkoenig.enemy) {
+        this.kraehenkoenigFalls(enemy);
         return;
       }
       if (enemy !== this.boss.enemy) {
@@ -584,6 +598,28 @@ export class Game {
       this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
     }
     this.stachelboss.fall(this.time);
+    for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
+    this.hud.announce(`${name} fällt`);
+  }
+
+  /**
+   * Der Krähenkönig fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen und ein Segen, keine Kiste (das bleibt dem Verschlinger vorbehalten;
+   * ein Vorschlag, siehe `CONFIG.kraehenkoenig`). Seine Krähen fliegen zu Ende, die Gegner, die er angetrieben hat, werden gleich wieder langsamer.
+   */
+  private kraehenkoenigFalls(enemy: Enemy): void {
+    const { xp, gems, coins, coinValue, segen, name } = CONFIG.kraehenkoenig;
+    for (let i = 0; i < gems; i++) {
+      const angle = (i / gems) * Math.PI * 2;
+      const distance = 1.6 + this.random() * 2;
+      this.pickups.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, xp / gems);
+    }
+    for (let i = 0; i < coins; i++) {
+      // Zwischen den Edelsteinen, etwas weiter außen.
+      const angle = ((i + 0.5) / coins) * Math.PI * 2;
+      const distance = 2.4 + this.random() * 1.6;
+      this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
+    }
+    this.kraehenkoenig.fall(this.time);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
     this.hud.announce(`${name} fällt`);
   }
@@ -1125,6 +1161,7 @@ export class Game {
     this.threats.reset();
     this.boss.reset(rules.bossHp);
     this.stachelboss.reset(rules.bossHp, this.runSeed);
+    this.kraehenkoenig.reset(rules.bossHp, this.runSeed);
     this.hud.setBoss(null);
     this.arsenal.reset(playerClass, this.ausruestung.evolutionsOf(playerClass.id), startWeapon);
     finsternisUniforms.uSense.value = playerClass.id === 'wildnislaeufer' ? 1 : 0;
@@ -1477,7 +1514,10 @@ export class Game {
       this.hud.showEnd('Lauf abgebrochen', 'Du hast dich aus der Nacht zurückgezogen.', stats, gold, lines);
     } else if (won) {
       this.world.setDawn(1);
-      const fate = this.bossFate(CONFIG.boss.name, this.boss) + this.bossFate(CONFIG.stachelboss.name, this.stachelboss);
+      const fate =
+        this.bossFate(CONFIG.boss.name, this.boss) +
+        this.bossFate(CONFIG.kraehenkoenig.name, this.kraehenkoenig) +
+        this.bossFate(CONFIG.stachelboss.name, this.stachelboss);
       const unlock = unlocked === null ? '' : ` Freigeschaltet: ${this.night.name}, Grad ${unlocked}.`;
       this.hud.showEnd('Sor geht auf', `Du hast die Nacht vor der Mauer überstanden.${fate}${unlock}`, stats, gold, lines);
     } else {
@@ -1606,7 +1646,7 @@ export class Game {
       case 'ended':
         return this.aborted ? 'menue' : this.won ? 'sieg' : 'niederlage';
       default:
-        if (this.boss.enemy || this.stachelboss.enemy) return 'boss';
+        if (this.boss.enemy || this.kraehenkoenig.enemy || this.stachelboss.enemy) return 'boss';
         return this.time >= CONFIG.audio.music.lateFrom ? 'nacht-spaet' : 'nacht';
     }
   }
@@ -1652,7 +1692,7 @@ export class Game {
     // Ein paar Versuche reichen: Wer weit weg steht, wird ohnehin nicht gehört. Der Zufall gehört nur dem Ohr.
     for (let attempt = 0; attempt < 6 && alive.length > 0; attempt++) {
       const enemy = alive[Math.floor(Math.random() * alive.length)];
-      if (!enemy || enemy.hp <= 0 || enemy === this.boss.enemy || enemy === this.stachelboss.enemy) continue;
+      if (!enemy || enemy.hp <= 0 || enemy === this.boss.enemy || enemy === this.stachelboss.enemy || enemy === this.kraehenkoenig.enemy) continue;
       if (Math.hypot(enemy.x - position.x, enemy.z - position.z) > range) continue;
       audio.play(`gegner-laut.${enemy.type.id}`, enemy.x, enemy.z);
       return;
@@ -1669,8 +1709,9 @@ export class Game {
     this.hud.setTrait(this.player.rootedFor > 0 ? 'Festgesetzt' : this.traitLabel);
     this.hud.setIgnite(this.zones.igniteProgress);
     this.hud.setCompass(this.zones.nearestIsland(x, z, this.bearing));
-    // Die Leiste zeigt den Boss, der gerade bedrohlicher ist: der Verschlinger, solange er lebt, sonst der Stachelträger.
+    // Die Leiste zeigt den Boss, der gerade bedrohlicher ist: der Verschlinger, solange er lebt, dann der Krähenkönig, sonst der Stachelträger.
     if (this.boss.enemy) this.hud.setBoss(CONFIG.boss.name, this.boss.hpFraction);
+    else if (this.kraehenkoenig.enemy) this.hud.setBoss(CONFIG.kraehenkoenig.name, this.kraehenkoenig.hpFraction);
     else this.hud.setBoss(this.stachelboss.enemy ? CONFIG.stachelboss.name : null, this.stachelboss.hpFraction);
   }
 

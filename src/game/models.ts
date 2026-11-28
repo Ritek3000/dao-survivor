@@ -101,7 +101,7 @@ export interface PropModel {
   receiveShadow?: boolean;
 }
 
-/** Ein Boss kommt einmal je Nacht: volles Skelett wie die Spielfigur, mit allen Clips der Datei (Verschlinger und Stachelträger). */
+/** Ein Boss kommt einmal je Nacht: volles Skelett wie die Spielfigur, mit allen Clips der Datei (Verschlinger, Stachelträger und Krähenkönig). */
 export interface BossModel {
   /** Füße auf Höhe 0, Blick nach +Z, in der Größe aus der Konfiguration. */
   root: THREE.Group;
@@ -149,6 +149,7 @@ export interface Models {
   hordes: Map<EnemyType, HordeModel>;
   boss: BossModel | null;
   stachelboss: BossModel | null;
+  kraehenkoenig: BossModel | null;
   /** Die Kiste, die der Verschlinger hinterlässt; ohne Datei bleibt der Platzhalter aus Quadern. */
   chest: ChestModel | null;
   /** Gegenstände der Welt, nach Dateiname. */
@@ -579,7 +580,7 @@ function prepareHero(gltf: GLTF, playerClass: LookDef, gearModels: ReadonlyMap<s
   return { root, height: spec.height, materials: [...materials.values()], idle, run, dead, clips, gear, offhand };
 }
 
-/** Stellt einen Boss (Verschlinger, Stachelträger) auf den Boden, bringt ihn auf seine Größe und säubert das Material. */
+/** Stellt einen Boss (Verschlinger, Stachelträger, Krähenkönig) auf den Boden, bringt ihn auf seine Größe und säubert das Material. */
 function prepareBoss(gltf: GLTF, spec: EnemyModel): BossModel {
   const scene = gltf.scene;
   const materials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
@@ -721,6 +722,7 @@ export async function loadModels(
     hordes: new Map(),
     boss: null,
     stachelboss: null,
+    kraehenkoenig: null,
     chest: null,
     props: new Map(),
     failed: [],
@@ -810,6 +812,7 @@ export async function loadModels(
       ]),
     [CONFIG.boss.type.model.file, (gltf) => (models.boss = prepareBoss(gltf, CONFIG.boss.type.model))],
     [CONFIG.stachelboss.type.model.file, (gltf) => (models.stachelboss = prepareBoss(gltf, CONFIG.stachelboss.type.model))],
+    [CONFIG.kraehenkoenig.type.model.file, (gltf) => (models.kraehenkoenig = prepareBoss(gltf, CONFIG.kraehenkoenig.type.model))],
     [CONFIG.loot.chest.model, (gltf) => (models.chest = prepareChest(gltf))],
     ...props.map((spec): [string, (gltf: GLTF) => void] => [
       spec.file,
