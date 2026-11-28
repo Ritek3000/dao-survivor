@@ -186,8 +186,27 @@ export const CONFIG = {
       // Der Laubbaum ist im Original frisch grün; die Tönung macht ihn welk und staubig.
       { file: 'welt/baum-laub.glb', size: [2, 3.4], weight: 2, shape: 'rund', tint: 0x6e6948 },
     ] as readonly SceneryModel[],
-    /** Die kahlen Platzhalter-Stämme bleiben, bis es ein Modell für einen stehenden toten Baum gibt. */
-    bareTrunks: 160,
+    /**
+     * Stehende tote Bäume (Meshy „Twin Trunk Gnarled Tree“, aufbereitet mit `tools/baum-aufbereiten.py`). Sie lösen die kahlen
+     * Platzhalter-Stämme ab. Ihre Orte würfelt `World.generate` in derselben Folge wie zuvor, so dass jeder Seed seine Welt behält.
+     */
+    trees: {
+      file: 'welt/baum-tot.glb',
+      /** Anzahl in der ganzen Welt (wie zuvor bei den Platzhalter-Stämmen). */
+      count: 160,
+      /**
+       * Höhe in Metern, von bis; jeder Baum bekommt einen Wert dazwischen (Mittel 9 m; die Datei misst 3 m, das
+       * Spiel streckt sie gleichmäßig). Die Krone ist etwa 1,3-mal so breit wie der Baum hoch (bei 9 m also rund 12 m) und ragt über die Figur hinweg.
+       */
+      height: [7.8, 10.2] as readonly [number, number],
+      /**
+       * Halbmesser des Kreises, der dem Stamm im Weg steht, als Anteil der Höhe (bei 9 m: 1,08 m). Der Stamm misst über dem
+       * Wurzelansatz knapp ein Zehntel der Höhe im Halbmesser (bei 9 m 0,8 bis 1,05 m), die Wurzeln greifen weiter aus, laufen sich
+       * aber flach. **Verschiebt das Gleichgewicht:** Die Platzhalter-Stämme standen mit 0,36 m im Weg; der Kreis wächst mit dem Baum,
+       * und mit dem Radius der Figur (0,8 m) sperrt ein Baum 1,9 statt 1,2 m Halbmesser. Die Krone steht nicht im Weg.
+       */
+      trunkRadius: 0.12,
+    },
     /** Dürre Grasbüschel; sie stehen in Flecken beisammen und sind nie im Weg. 0 schaltet sie ab. */
     tufts: 5200,
   },

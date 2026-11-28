@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG, type SceneryModel } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { SpatialGrid } from '../core/spatialGrid';
@@ -24,7 +23,7 @@ const DAWN_GROUND = new THREE.Color(0x3a3428);
 
 /** Unterscheidet den Zufallsstrom der Welt von denen der übrigen Teile eines Laufs (siehe `deriveSeed`). */
 const WORLD_SALT = 700;
-/** Die kahlen Stämme und die Steinmale sind je ein Instanznetz fester Größe; nur ihre Plätze wechseln mit dem Lauf. */
+/** Die Steinmale sind ein Instanznetz fester Größe; nur ihre Plätze wechseln mit dem Lauf. */
 const BOUNDARY_STONES = 80;
 
 const pose = new THREE.Object3D();
@@ -34,15 +33,14 @@ export class World {
   /** Standorte der Feuerschalen; Felsen und Bäume halten Abstand dazu. Jeder Lauf stellt sie neu (`generate`). */
   islandSites: readonly Site[] = [];
   private readonly ground: Ground;
-  private readonly deadTrees = createDeadTrees(CONFIG.scenery.bareTrunks);
   private readonly boundaryStones = createBoundaryStones(BOUNDARY_STONES);
-  /** Felsen, Totholz und Gras als Netze; erst da, wenn die Modelle geladen sind. */
+  /** Felsen, Totholz, tote Bäume und Gras als Netze (je Kachel und Modell ein Bündel); erst da, wenn die Modelle geladen sind. */
   private scenery: THREE.Group | null = null;
   /** Die Modelle der Kulisse (samt den Grasbüscheln), sobald `dress` sie bekommen hat; für jede neue Welt gebraucht. */
   private props: ReadonlyMap<string, PropModel> | null = null;
   private readonly ambient = new THREE.HemisphereLight(NIGHT_SKY, NIGHT_GROUND, 0.3);
   private readonly obstacles = new SpatialGrid<Obstacle>(4);
-  /** Wo Felsen und Totholz stehen; ihre Netze kommen erst mit den geladenen Modellen dazu. */
+  /** Wo Felsen, Totholz und Bäume stehen; ihre Netze kommen erst mit den geladenen Modellen dazu. */
   private readonly placements: Placement[] = [];
   private largestObstacle = 0;
   // Zwischenspeicher für resolve(), damit pro Abfrage keine Funktion erzeugt wird.
@@ -53,13 +51,13 @@ export class World {
     // Die Kachel des Bodens braucht ihre Zeit zum Errechnen und entsteht darum nur einmal; was sich je Lauf ändert, steht in `generate`.
     this.ground = createGround(createRandom(CONFIG.world.seed), CONFIG.world.radius + 60, CONFIG.islands.count);
     // Dhârgass ist ein schwarzer Mond: fast kein Umgebungslicht, nur Umrisse.
-    this.group.add(this.ambient, this.ground.mesh, this.deadTrees, this.boundaryStones);
+    this.group.add(this.ambient, this.ground.mesh, this.boundaryStones);
     // Bis ein Lauf beginnt (Titelbild), steht die Welt des festen Seeds da.
     this.generate(CONFIG.world.seed);
   }
 
   /**
-   * Baut die Welt eines Laufs aus dessen Seed: Feuerschalen, Felsen, Totholz, kahle Stämme, Gras und Steinmale stehen bei jedem Seed
+   * Baut die Welt eines Laufs aus dessen Seed: Feuerschalen, Felsen, Totholz, tote Bäume, Gras und Steinmale stehen bei jedem Seed
    * anders, bei demselben Seed immer gleich (der Strom hängt nur vom Seed ab, nicht davon, was vorher war). Zahl, Größen und Abstände
    * kommen aus `CONFIG`; nur die Orte wechseln, so dass sich das Gleichgewicht nicht verschiebt. Danach muss `Zones.arrange` die
    * Feuerschalen an `islandSites` stellen.
@@ -78,7 +76,7 @@ export class World {
     this.scatter(random, rocks, rockModels, rockBlocksFrom);
     this.scatter(random, wood, woodModels, 0);
     this.scatterTufts(random, tufts);
-    this.placeDeadTrees(random);
+    this.placeTrees(random);
     this.placeBoundaryStones(random);
     this.rebuildScenery();
   }
@@ -184,22 +182,24 @@ export class World {
     }
   }
 
-  /** Stellt die kahlen Stämme neu; das Netz bleibt, nur seine Plätze und Maße wechseln. */
-  private placeDeadTrees(random: Random): void {
-    const mesh = this.deadTrees;
-    for (let i = 0; i < mesh.count; i++) {
+  /**
+   * Stellt die toten Bäume. Sie laufen wie Felsen und Totholz durch die Kacheln der Kulisse (`buildScenery`): Ein Netz für alle 160
+   * Bäume würde mit seinen knapp 2900 Dreiecken je Baum in jedem Durchgang eines Bildes vollständig gezeichnet, auch wo man sie nicht sieht.
+   */
+  private placeTrees(random: Random): void {
+    const { file, count, height, trunkRadius } = CONFIG.scenery.trees;
+    for (let i = 0; i < count; i++) {
       const { x, z } = this.scatterClear(random);
-      const width = 0.8 + random() * 0.8;
-      pose.position.set(x, 0, z);
-      pose.rotation.set((random() - 0.5) * 0.25, random() * Math.PI * 2, (random() - 0.5) * 0.25);
-      pose.scale.set(width, 2.4 + random() * 3.2, width);
-      pose.updateMatrix();
-      mesh.setMatrixAt(i, pose.matrix);
-      this.addObstacle(x, z, 0.26 * width + 0.05);
+      const yaw = random() * Math.PI * 2;
+      const size = height[0] + random() * (height[1] - height[0]);
+      // Die Platzhalter-Stämme würfelten fünfmal je Stück (Breite, zwei Neigungen, Drehung, Höhe). Die drei Würfe, die der Baum nicht
+      // braucht, bleiben stehen: So behält jeder Seed die Orte seiner Bäume und die Schiefe seiner Steinmale, und nur das Bild ändert sich.
+      random();
+      random();
+      random();
+      this.placements.push({ file, x, z, yaw, size });
+      this.addObstacle(x, z, trunkRadius * size);
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    // Die Hüllkugel gilt für die alten Plätze; ohne neue würde das Netz am falschen Rand aussortiert.
-    mesh.computeBoundingSphere();
   }
 
   /** Steinmale markieren den letzten sicheren Punkt und damit den Rand der Karte; jedes steht je Lauf etwas anders schief. */
@@ -264,18 +264,6 @@ function createIslandSites(random: Random): Site[] {
   return sites;
 }
 
-/** Netz der kahlen Stämme; seine Plätze setzt `placeDeadTrees`. */
-function createDeadTrees(count: number): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(
-    createDeadTreeGeometry(),
-    swallowedByFinsternis(new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 })),
-    count,
-  );
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 /** Netz der Steinmale am Rand; seine Plätze setzt `placeBoundaryStones`. */
 function createBoundaryStones(count: number): THREE.InstancedMesh {
   const geometry = new THREE.BoxGeometry(0.8, 2.6, 0.5);
@@ -288,21 +276,6 @@ function createBoundaryStones(count: number): THREE.InstancedMesh {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
-}
-
-/** Kahler Stamm mit drei Aststümpfen, ein Meter hoch; die Instanz streckt ihn auf Baumhöhe. */
-function createDeadTreeGeometry(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.1, 0.26, 1, 6);
-  trunk.translate(0, 0.5, 0);
-  const branch = (height: number, yaw: number, length: number): THREE.BufferGeometry => {
-    const geometry = new THREE.CylinderGeometry(0.02, 0.06, length, 5);
-    geometry.translate(0, length / 2, 0);
-    geometry.rotateZ(1.3);
-    geometry.rotateY(yaw);
-    geometry.translate(0, height, 0);
-    return geometry;
-  };
-  return mergeGeometries([trunk, branch(0.5, 0.4, 1.2), branch(0.66, 2.6, 0.9), branch(0.8, 4.4, 0.7)]);
 }
 
 /** Gleichmäßig über die Fläche eines Kreisrings verteilt. */

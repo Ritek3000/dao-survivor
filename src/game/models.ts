@@ -83,11 +83,11 @@ export interface HordeClip {
   seconds: number;
 }
 
-/** Ein unbewegter Gegenstand der Welt: Fels, Totholz, Feuerschale, Edelstein. */
+/** Ein unbewegter Gegenstand der Welt: Fels, Totholz, toter Baum, Feuerschale, Edelstein. */
 export interface PropModel {
   /**
-   * Steht auf dem Boden, in der Mitte, und ist auf das Maß 1 gebracht:
-   * bei Kulissen der größte Durchmesser am Boden, bei allem anderen die Höhe.
+   * Steht auf dem Boden, in der Mitte (Bäume auf ihrem Fuß, siehe `PropSpec.rooted`), und ist auf das Maß 1 gebracht:
+   * bei Felsen und Totholz der größte Durchmesser am Boden, bei allem anderen die Höhe.
    */
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
@@ -627,6 +627,11 @@ interface PropSpec {
   file: string;
   /** Welches Maß auf 1 gebracht wird. */
   fit: 'footprint' | 'height';
+  /**
+   * Der Ursprung der Datei ist der Fußpunkt (bei einem Baum der Stamm) und nicht die Mitte der Grundfläche: X und Z bleiben, wie
+   * sie sind. So dreht sich der Gegenstand um seinen Fuß, und was ihm im Weg steht, sitzt am Platz, an dem er steht.
+   */
+  rooted?: boolean;
   tint?: number;
   /** Unbeleuchtet: auch im Dunkeln und in der Finsternis zu sehen. */
   unlit?: boolean;
@@ -649,7 +654,7 @@ function prepareProp(gltf: GLTF, spec: PropSpec): PropModel {
   const center = box.getCenter(new THREE.Vector3());
   const footprint = Math.max(size.x, size.z);
   const scale = 1 / ((spec.fit === 'height' ? size.y : footprint) || 1);
-  geometry.translate(-center.x, -box.min.y, -center.z).scale(scale, scale, scale);
+  geometry.translate(spec.rooted ? 0 : -center.x, -box.min.y, spec.rooted ? 0 : -center.z).scale(scale, scale, scale);
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
 
@@ -724,6 +729,7 @@ export async function loadModels(
   const props: PropSpec[] = [
     ...CONFIG.scenery.rockModels.map(sceneryProp),
     ...CONFIG.scenery.woodModels.map(sceneryProp),
+    { file: CONFIG.scenery.trees.file, fit: 'height', rooted: true },
     { file: CONFIG.islands.model.file, fit: 'height' },
     { file: gems.small.file, fit: 'height', unlit: true },
     { file: gems.large.file, fit: 'height', unlit: true },

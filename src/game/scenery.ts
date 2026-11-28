@@ -1,5 +1,5 @@
 /**
- * Unbewegte Kulisse aus Modellen: Felsen, Totholz, Gestrüpp.
+ * Unbewegte Kulisse aus Modellen: Felsen, Totholz, tote Bäume, Gestrüpp.
  *
  * Die Welt ist in Kacheln geteilt, und jede Kachel hält je Modell ein eigenes Bündel Kopien.
  * So zeichnet die Grafikkarte nur, was im Bild oder im Schein der Fackel liegt; ein einziges
@@ -16,7 +16,7 @@ export interface Placement {
   x: number;
   z: number;
   yaw: number;
-  /** Größter Durchmesser am Boden in Metern. */
+  /** Das Maß, auf das das Modell gebracht ist, in Metern: bei Felsen und Totholz der größte Durchmesser am Boden, bei Bäumen die Höhe. */
   size: number;
 }
 
