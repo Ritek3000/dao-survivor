@@ -104,7 +104,14 @@
     "kraehenkoenig.klaue": {"beschreibung": "Der Krähenkönig schlägt mit der Kralle zu (vorläufig der Hieb des Verschlingers, leiser)", "datei": "sfx/boss-hieb.ogg", "lautstaerke": 0.6, "streuung": 200, "abstand": 0.2, "reichweite": 40, "prioritaet": 2},
     "kraehenkoenig.welle": {"beschreibung": "Der Schwarm der Krähenwelle fliegt los (vorläufig der Pfeilhagel)", "datei": "sfx/angriff-pfeilhagel.ogg", "lautstaerke": 0.9, "streuung": 300, "reichweite": 55, "prioritaet": 3},
     "kraehenkoenig.ruf": {"beschreibung": "Der Krähenruf: Die Gegner um ihn herum werden schneller (vorläufig der Kriegsschrei)", "datei": "sfx/angriff-kriegsschrei.ogg", "lautstaerke": 1.0, "streuung": 200, "reichweite": 70, "prioritaet": 3},
-    "kraehenkoenig.faellt": {"beschreibung": "Der Krähenkönig fällt (vorläufig der Sturz des Verschlingers)", "datei": "sfx/boss-faellt.ogg", "lautstaerke": 0.95, "streuung": 350, "reichweite": 80, "prioritaet": 3}
+    "kraehenkoenig.faellt": {"beschreibung": "Der Krähenkönig fällt (vorläufig der Sturz des Verschlingers)", "datei": "sfx/boss-faellt.ogg", "lautstaerke": 0.95, "streuung": 350, "reichweite": 80, "prioritaet": 3},
+    "finsterlaeufer.erscheint": {"beschreibung": "Der Finsterläufer erscheint (vorläufig der Klang des Verschlingers)", "datei": "sfx/boss-erscheint.ogg", "lautstaerke": 0.9, "streuung": 700, "reichweite": 80, "prioritaet": 3},
+    "finsterlaeufer.gift": {"beschreibung": "Der Finsterläufer haucht Gift (vorläufig der Nebel der Schattenpilze)", "datei": "sfx/evolution-nebel.ogg", "lautstaerke": 0.9, "streuung": 200, "reichweite": 50, "prioritaet": 3},
+    "finsterlaeufer.schwanz-holt-aus": {"beschreibung": "Der Finsterläufer holt mit dem Schwanz aus (vorläufig das Ausholen des Verschlingers)", "datei": "sfx/boss-hieb-ausholen.ogg", "lautstaerke": 0.8, "streuung": 250, "reichweite": 50, "prioritaet": 2},
+    "finsterlaeufer.schwanz": {"beschreibung": "Der Schwanz des Finsterläufers peitscht durch (vorläufig der Hieb des Verschlingers)", "datei": "sfx/boss-hieb.ogg", "lautstaerke": 0.9, "streuung": 300, "reichweite": 60, "prioritaet": 3},
+    "finsterlaeufer.graben": {"beschreibung": "Der Finsterläufer taucht in den Boden (vorläufig der Aufprall des Verschlingers, leiser)", "datei": "sfx/boss-aufprall.ogg", "lautstaerke": 0.7, "streuung": 400, "reichweite": 60, "prioritaet": 2},
+    "finsterlaeufer.ausbruch": {"beschreibung": "Der Finsterläufer bricht aus dem Boden (vorläufig der Aufprall des Verschlingers)", "datei": "sfx/boss-aufprall.ogg", "lautstaerke": 1.0, "streuung": 200, "reichweite": 70, "prioritaet": 3},
+    "finsterlaeufer.faellt": {"beschreibung": "Der Finsterläufer fällt (vorläufig der Sturz des Verschlingers)", "datei": "sfx/boss-faellt.ogg", "lautstaerke": 0.95, "streuung": 500, "reichweite": 80, "prioritaet": 3}
   },
   "schleifen": {
     "feuer.knistern": {"beschreibung": "Knistern der nächsten brennenden Feuerschale; leiser mit der Entfernung", "datei": "schleifen/feuer-knistern.ogg", "lautstaerke": 0.9, "reichweite": 26},

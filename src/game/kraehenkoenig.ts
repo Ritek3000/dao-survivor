@@ -16,6 +16,7 @@ import { audio } from '../audio';
 import { CONFIG } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { extendShader, swallowedByFinsternis } from './darkness';
+import type { BossPlan } from './bossfolge';
 import type { Enemies, Enemy } from './enemies';
 import { Kraehen } from './kraehen';
 import type { BossModel } from './models';
@@ -74,6 +75,7 @@ export class Kraehenkoenig {
   private playing: ClipName | null = null;
   private mode: Mode = 'walk';
   /** Faktor der Nacht auf sein Leben; 1, solange kein Grad es erhöht. */
+  private plan: BossPlan = { from: 0, hp: 1 };
   private hpFactor = 1;
   /** Eigener Strom des Zufalls, damit er den des Laufs (Angebote, Verschlinger) nicht verschiebt. */
   private random: Random = createRandom(0);
@@ -136,8 +138,9 @@ export class Kraehenkoenig {
     }
   }
 
-  /** Neue Nacht: Er ist noch nicht da. `hpFactor` ist der Faktor der Nacht auf sein Leben (der Grad, siehe `nights.ts`). */
-  reset(hpFactor = 1, seed = 0): void {
+  /** Neue Nacht: Er ist noch nicht da. `plan` ist sein Platz in der Bossfolge, `hpFactor` der Faktor der Nacht auf sein Leben (der Grad, siehe `nights.ts`). */
+  reset(plan: BossPlan, hpFactor = 1, seed = 0): void {
+    this.plan = plan;
     this.hpFactor = hpFactor;
     this.random = createRandom(deriveSeed(seed, 610));
     this.enemy = null;
@@ -170,7 +173,7 @@ export class Kraehenkoenig {
   }
 
   update(dt: number, time: number, player: Player, enemies: Enemies, threats: Threats, world: World): void {
-    if (!this.appeared && time >= SPEC.from) this.appear(player, enemies);
+    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies);
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
     // Die Aura seines Rufs: Solange er lebt und gerufen hat, rennt die ganze Karte. Fällt er (`enemy` ist dann leer), ist es vorbei.
@@ -221,7 +224,7 @@ export class Kraehenkoenig {
       z = player.position.z + Math.sin(angle) * distance;
       if (Math.hypot(x, z) < CONFIG.world.radius - 3) break;
     }
-    this.enemy = enemies.summon(TYPE, x, z, this.hpFactor);
+    this.enemy = enemies.summon(TYPE, x, z, this.plan.hp * this.hpFactor);
     this.heading = Math.atan2(player.position.x - x, player.position.z - z);
     // Die erste Welle kommt kurz nach dem Erscheinen: Die Figur hat Zeit, ihn zu sehen. Zuerst aber ruft er, und mit dem Ruf beginnt die Aura.
     this.welleIn = 3;

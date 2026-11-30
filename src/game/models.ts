@@ -111,6 +111,29 @@ export interface BossModel {
 }
 
 /**
+ * Der Finsterläufer (`finsterlaeufer.glb`, erzeugt mit `tools/finsterlaeufer-aufbereiten.py`): ein Netz an einer Kette flacher Knochen. Das Spiel
+ * stellt die Knochen selbst (`finsterlaeufer.ts`); die Datei kennt kein Gehen. Alle Maße sind die der Datei, nicht die im Spiel.
+ */
+export interface FinsterlaeuferModel {
+  /** Netz und Knochen, ohne eigene Verschiebung: Die Knochen stehen in Weltmaßen, also darf nichts darüber verschoben oder gedreht sein. */
+  root: THREE.Group;
+  mesh: THREE.SkinnedMesh;
+  /** Vom Schwanz (0) bis zum Kopf (letzter); jeder steht in der Ruhe auf der Achse (0, 0, z). */
+  bones: THREE.Bone[];
+  /** Ruhelage jedes Knochens in z, vom Schwanz zum Kopf. */
+  boneZ: number[];
+  materials: THREE.MeshStandardMaterial[];
+  /** Höhe von den Füßen bis zu den Dornen. */
+  height: number;
+  /** Höhe der Achse über den Füßen. */
+  axis: number;
+  /** Von der Schwanzspitze bis zur Spitze der Giftklauen (z-Ausdehnung des Netzes). */
+  length: number;
+  /** Spitze der Giftklauen in z. */
+  front: number;
+}
+
+/**
  * Die Kiste des Verschlingers (`truhe.glb`, erzeugt mit `tools/truhe-aufbereiten.py`): ein Korpus und ein Deckel, der um ein
  * Scharnier an der Rückseite aufschwingt.
  */
@@ -150,6 +173,7 @@ export interface Models {
   boss: BossModel | null;
   stachelboss: BossModel | null;
   kraehenkoenig: BossModel | null;
+  finsterlaeufer: FinsterlaeuferModel | null;
   /** Die Kiste, die der Verschlinger hinterlässt; ohne Datei bleibt der Platzhalter aus Quadern. */
   chest: ChestModel | null;
   /** Gegenstände der Welt, nach Dateiname. */
@@ -580,6 +604,49 @@ function prepareHero(gltf: GLTF, playerClass: LookDef, gearModels: ReadonlyMap<s
   return { root, height: spec.height, materials: [...materials.values()], idle, run, dead, clips, gear, offhand };
 }
 
+/**
+ * Bereitet den Finsterläufer vor: Material säubern und die Knochen der Kette herauslesen. Er wird hier nicht skaliert oder verschoben, denn das Spiel
+ * setzt jeden Knochen in Weltmaßen (die Kette ist 15 m lang und biegt sich nach dem Weg des Kopfes).
+ */
+function prepareFinsterlaeufer(gltf: GLTF): FinsterlaeuferModel {
+  const scene = gltf.scene;
+  const materials = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  const replace = (source: THREE.Material): THREE.MeshStandardMaterial => {
+    const known = materials.get(source);
+    if (known) return known;
+    const material = swallowedByFinsternis(litMaterial(source, true), true);
+    materials.set(source, material);
+    return material;
+  };
+  const found: THREE.SkinnedMesh[] = [];
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.SkinnedMesh)) return;
+    found.push(object);
+    object.material = Array.isArray(object.material) ? object.material.map(replace) : replace(object.material);
+    object.castShadow = true;
+    object.receiveShadow = true;
+    // Die Hüllkugel der Datei gilt für die Ruhelage; die Kette liegt überall.
+    object.frustumCulled = false;
+  });
+  const skinned = found[0];
+  // Die Maße schreibt tools/finsterlaeufer-aufbereiten.py als Extras an den Knoten des Netzes; der Lader legt sie in `userData`.
+  const extras = skinned?.userData as Partial<Record<'hoehe' | 'achse' | 'laenge' | 'hinten', number>> | undefined;
+  if (!skinned || !extras || skinned.skeleton.bones.length < 2) throw new Error('finsterlaeufer.glb: Netz, Knochen oder Maße fehlen');
+  const bones = skinned.skeleton.bones;
+  return {
+    root: scene,
+    mesh: skinned,
+    bones,
+    // Die Ruhelage jedes Knochens steht in der Datei; gebraucht wird sie, um den Abstand der Knochen zu kennen.
+    boneZ: bones.map((bone) => bone.position.z),
+    materials: [...materials.values()],
+    height: extras.hoehe ?? 1,
+    axis: extras.achse ?? 0,
+    length: extras.laenge ?? 1,
+    front: (extras.hinten ?? 0) + (extras.laenge ?? 1),
+  };
+}
+
 /** Stellt einen Boss (Verschlinger, Stachelträger, Krähenkönig) auf den Boden, bringt ihn auf seine Größe und säubert das Material. */
 function prepareBoss(gltf: GLTF, spec: EnemyModel): BossModel {
   const scene = gltf.scene;
@@ -723,6 +790,7 @@ export async function loadModels(
     boss: null,
     stachelboss: null,
     kraehenkoenig: null,
+    finsterlaeufer: null,
     chest: null,
     props: new Map(),
     failed: [],
@@ -813,6 +881,7 @@ export async function loadModels(
     [CONFIG.boss.type.model.file, (gltf) => (models.boss = prepareBoss(gltf, CONFIG.boss.type.model))],
     [CONFIG.stachelboss.type.model.file, (gltf) => (models.stachelboss = prepareBoss(gltf, CONFIG.stachelboss.type.model))],
     [CONFIG.kraehenkoenig.type.model.file, (gltf) => (models.kraehenkoenig = prepareBoss(gltf, CONFIG.kraehenkoenig.type.model))],
+    [CONFIG.finsterlaeufer.type.model.file, (gltf) => (models.finsterlaeufer = prepareFinsterlaeufer(gltf))],
     [CONFIG.loot.chest.model, (gltf) => (models.chest = prepareChest(gltf))],
     ...props.map((spec): [string, (gltf: GLTF) => void] => [
       spec.file,

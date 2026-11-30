@@ -61,8 +61,6 @@ export interface Segen {
 
 /** Ab dieser Größe (`scale` der Gegnerart) zählt ein Gegner für Gôths Jagd als groß. */
 export const BIG_GAME_SCALE = 1.5;
-/** Auf jeder so vielten Stufe antwortet eine Höhere Macht mit der Wahl eines Segens. */
-export const SEGEN_EVERY_LEVELS = 5;
 
 /**
  * Die Segen. Mächte und Domänen stammen aus der Vorlage (Zuordnung zu Höheren Mächten);

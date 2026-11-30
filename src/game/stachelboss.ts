@@ -15,6 +15,7 @@ import { audio } from '../audio';
 import { CONFIG } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { extendShader, swallowedByFinsternis } from './darkness';
+import type { BossPlan } from './bossfolge';
 import type { Enemies, Enemy } from './enemies';
 import type { BossModel } from './models';
 import type { Player } from './player';
@@ -99,6 +100,7 @@ export class Stachelboss {
   private playing: ClipName | null = null;
   private mode: Mode = 'walk';
   /** Faktor der Nacht auf sein Leben; 1, solange kein Grad es erhöht. */
+  private plan: BossPlan = { from: 0, hp: 1 };
   private hpFactor = 1;
   /** Eigener Strom des Zufalls, damit er den des Laufs (Angebote, Verschlinger) nicht verschiebt. */
   private random: Random = createRandom(0);
@@ -204,8 +206,9 @@ export class Stachelboss {
     this.heldQuill = held;
   }
 
-  /** Neue Nacht: Er ist noch nicht da. `hpFactor` ist der Faktor der Nacht auf sein Leben (der Grad, siehe `nights.ts`). */
-  reset(hpFactor = 1, seed = 0): void {
+  /** Neue Nacht: Er ist noch nicht da. `plan` ist sein Platz in der Bossfolge, `hpFactor` der Faktor der Nacht auf sein Leben (der Grad, siehe `nights.ts`). */
+  reset(plan: BossPlan, hpFactor = 1, seed = 0): void {
+    this.plan = plan;
     this.hpFactor = hpFactor;
     this.random = createRandom(deriveSeed(seed, 600));
     this.enemy = null;
@@ -246,7 +249,7 @@ export class Stachelboss {
   }
 
   update(dt: number, time: number, player: Player, enemies: Enemies, threats: Threats, world: World): void {
-    if (!this.appeared && time >= SPEC.from) this.appear(player, enemies);
+    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies);
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
     if (enemy) {
@@ -309,7 +312,7 @@ export class Stachelboss {
       z = player.position.z + Math.sin(angle) * distance;
       if (Math.hypot(x, z) < CONFIG.world.radius - 3) break;
     }
-    this.enemy = enemies.summon(TYPE, x, z, this.hpFactor);
+    this.enemy = enemies.summon(TYPE, x, z, this.plan.hp * this.hpFactor);
     this.heading = Math.atan2(player.position.x - x, player.position.z - z);
     this.mode = 'walk';
     this.timer = 0;

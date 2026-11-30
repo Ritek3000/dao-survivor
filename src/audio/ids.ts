@@ -70,7 +70,14 @@ export type SoundId =
   | 'kraehenkoenig.klaue'
   | 'kraehenkoenig.welle'
   | 'kraehenkoenig.ruf'
-  | 'kraehenkoenig.faellt';
+  | 'kraehenkoenig.faellt'
+  | 'finsterlaeufer.erscheint'
+  | 'finsterlaeufer.gift'
+  | 'finsterlaeufer.schwanz-holt-aus'
+  | 'finsterlaeufer.schwanz'
+  | 'finsterlaeufer.graben'
+  | 'finsterlaeufer.ausbruch'
+  | 'finsterlaeufer.faellt';
 
 /** Dauerklänge, deren Lautstärke das Spiel laufend nachführt. */
 export type LoopId = 'feuer.knistern' | 'wind.nacht' | 'finsternis.brummen';
