@@ -2,11 +2,11 @@
 
 Ein 3D-Survivor-like in der Spielwelt von **Die Alte Ordnung** (DAO). Eine Nacht dauert 15 Minuten:
 Von der Abendglocke bis zum Sonnenaufgang hält sich die Spielfigur im Licht, entzündet Feuerschalen,
-wehrt die Horde ab und widersteht dem Staub und der Finsternis. Nach fünf Minuten erscheint der Stachelträger, nach acht der Krähenkönig, gegen Ende der Nacht der Verschlinger.
+wehrt die Horde ab und widersteht dem Staub und der Finsternis. Vier Bosse (Verschlinger, Stachelträger, Krähenkönig und Finsterläufer) erscheinen nach drei, sechs, neun und zwölf Minuten, in einer Reihenfolge, die der Seed des Laufs festlegt.
 Wer bis zum Sonnenaufgang überlebt, gewinnt.
 
 Das Spiel ist ein früher Prototyp. Es gibt drei Klassen (Kämpfer, Wildnisläufer, Magier) mit je sieben Fertigkeiten
-und deren Evolutionen, Stufenaufstiege mit Stärkungen, Segen der Höheren Mächte, eine Gegnerhorde, Feuerschalen als Lichtinseln und zwei
+und deren Evolutionen, Stufenaufstiege mit Stärkungen, Segen der Höheren Mächte, eine Gegnerhorde, Feuerschalen als Lichtinseln und vier
 Bosse. Das Gold, das eine Nacht einbringt, kauft zwischen den Nächten beim Händler im Lager Gegenstände für die Klassen
 (siehe [Gold](#gold) und [Gegenstände](#gegenstände)); ein legendärer Ring schaltet die Evolution einer Fertigkeit frei (siehe [Evolutionen](#evolutionen)). Die Zielplattform (Browser oder Desktop) ist noch offen;
 vorerst läuft das Spiel im Browser.
@@ -145,7 +145,7 @@ src/
   game/               Spiellogik und Darstellung (siehe unten)
   ui/                 hud.ts: Anzeigen, Auswahlkarten, Ende; menus.ts: Startbildschirm, Pause, Optionen, Statistik, Anleitung, Rückfragen; statistikView.ts und statistik.css: die Anzeige der Statistik; lagerView.ts und lager.css: Lager (Ausrüstung, Truhe und Händler)
   tools/              Entwicklungswerkzeuge: Messlauf, Gegenstände (`__items`), Fertigkeiten-Unterbau (`__skills`) und Modell-Prüfer
-tools/                Skripte außerhalb des Spiels (Blender: Modelle verkleinern, Priester und Mantelträger animieren, Stachelschwein riggen und animieren, Schild erzeugen; Python: Klänge erzeugen, Sor-Symbol und Favicon aufbereiten, Gegenstandsbilder freistellen, Spielfiguren und den Krähenkönig aufbereiten; SQL: die Sammelstelle der Statistik in Supabase einrichten, `supabase/statistik.sql`; Shell: Upload auf die eigene Domäne, `sftp-hochladen.sh`)
+tools/                Skripte außerhalb des Spiels (Blender: Modelle verkleinern, Priester und Mantelträger animieren, Stachelschwein riggen und animieren, Schild erzeugen; Python: Klänge erzeugen, Sor-Symbol und Favicon aufbereiten, Gegenstandsbilder freistellen, Spielfiguren, den Krähenkönig und den Finsterläufer aufbereiten; SQL: die Sammelstelle der Statistik in Supabase einrichten, `supabase/statistik.sql`; Shell: Upload auf die eigene Domäne, `sftp-hochladen.sh`)
 .github/workflows/    GitHub Actions: Veröffentlichung auf GitHub Pages und auf die eigene Domäne (pages.yml)
 ```
 
@@ -159,9 +159,11 @@ Wichtige Teile von `src/game/`:
 | `evolutions.ts`, `evolutionsLaeufer.ts`, `evolutionsMagier.ts` (und `evolutionEffects*.ts`, `crowd.ts`) | Die Evolutionen (Rang 6) der drei Klassen, ihre Bilder und die Suche nach Gruppen (siehe [Evolutionen](#evolutionen)) |
 | `status.ts`, `events.ts`, `fields.ts`, `buffs.ts` | Unterbau der Fertigkeiten: Zustände der Gegner, Ereignisse mit Urheber, Bodenfelder, zeitweilige Werte (siehe [Fertigkeiten](#fertigkeiten-der-unterbau)) |
 | `effects.ts`, `strips.ts`, `particles.ts`, `props.ts` | Wie die Angriffe aussehen                        |
-| `enemies.ts`, `boss.ts`, `threats.ts` | Horde, Verschlinger und die Zauber der Gegner                    |
-| `stachelboss.ts`, `quills.ts`  | Der Stachelträger (zweiter Boss, siehe [Der Stachelträger](#der-stachelträger)) und seine Stacheln |
-| `kraehenkoenig.ts`, `kraehen.ts` | Der Krähenkönig (Zwischenboss in Minute 8, siehe [Der Krähenkönig](#der-krähenkönig)) und sein Krähenschwarm |
+| `enemies.ts`, `boss.ts`, `threats.ts` | Horde, Verschlinger und die Zauber und Warnflächen der Gegner    |
+| `bossfolge.ts`                 | Die Folge der Bosse: Reihenfolge nach dem Seed, Zeitpunkt und Leben je Platz (siehe [Die Bossfolge](#die-bossfolge)) |
+| `stachelboss.ts`, `quills.ts`  | Der Stachelträger (siehe [Der Stachelträger](#der-stachelträger)) und seine Stacheln |
+| `kraehenkoenig.ts`, `kraehen.ts` | Der Krähenkönig (siehe [Der Krähenkönig](#der-krähenkönig)) und sein Krähenschwarm |
+| `finsterlaeufer.ts`            | Der Finsterläufer (siehe [Der Finsterläufer](#der-finsterläufer)): ein Tausendfüßler aus einer Kette von Knochen |
 | `progression.ts`               | Stufen, Stärkungen und die Segen der Höheren Mächte                     |
 | `boerse.ts`, `coins.ts`        | Die Börse (das Gold im Spielstand) und die Münzen, die das Gold bringen |
 | `nights.ts`, `grade.ts`        | Die Nachtarten mit ihren Regeln; die Grade der Nächte (siehe [Nachtarten](#nachtarten)) |
@@ -240,6 +242,8 @@ Texte: Werte, Angriffe, Animationen, Gegenstände, Truhe, Gold und Statistik geh
 Vorgewählt ist der, mit dem die Klasse in dieser Sitzung zuletzt begann, sonst ihr üblicher erster (`ClassDef.weapons[0]`); Enter bestätigt ihn also gleich. Esc führt zurück zur Klassenwahl.
 Die Wahl wird nicht gespeichert (kein Eingriff in den Spielstand). Wer nicht mit dem ersten beginnt, bekommt ihn beim Stufenaufstieg wie jeden anderen angeboten. Der Messlauf nimmt immer den üblichen.
 
+**Segen nur nach einem Boss.** Der Stufenaufstieg bietet nur Angriffe, Ränge und Stärkungen an. Einen Segen gibt es ausschließlich nach dem Sturz eines Bosses (vier je Nacht, `CONFIG.*.segen`). Früher kam er zusätzlich auf jeder fünften Stufe (`SEGEN_EVERY_LEVELS`); diese Regel ist entfallen.
+
 **Neu würfeln und Verbannen.** Beim Stufenaufstieg und bei der Wahl eines Segens stehen unter den drei Karten zwei Knöpfe (Tasten R und X). Beide haben einen Vorrat je Nacht
 (`CONFIG.run.rerolls` und `CONFIG.run.banishes`, beide 2; später könnten Gegenstände ihn erhöhen) und sind gesperrt, wenn der Vorrat leer ist oder es keine anderen Karten gibt, die an die Stelle der gezeigten träten.
 - *Neu würfeln* ersetzt alle Karten durch andere aus dem Vorrat; nur wenn der Vorrat nicht für drei reicht, kehren gezeigte Karten wieder.
@@ -291,7 +295,7 @@ und „Neues Spiel“ löscht sie (die Rückfrage nennt sie). `Grade` (`src/game
 
 ## Der Stachelträger
 
-Der zweite Boss erscheint nach fünf Minuten (Sekunde 300, `CONFIG.stachelboss.from`) am Rand des Bildes, der Verschlinger erst in den letzten vier. Er ist ein Fernkämpfer: Er geht auf die Figur zu, bis sie
+Der Stachelträger erscheint am Rand des Bildes, wann ihn der Platz in der [Bossfolge](#die-bossfolge) ruft. Er ist ein Fernkämpfer: Er geht auf die Figur zu, bis sie
 näher ist als 5,5 m (`stand`), und greift an, sobald sie näher ist als 10 m (`range`) und er sie ansieht (wer hinter ihm läuft, hat Zeit). Die Kamera zeigt nach vorn etwa 13 m; die Lebensleiste des Bosses
 verdeckt den oberen Rand, darum steht er so nah. Wie der Verschlinger ist er für die Angriffe der Figur ein Gegner wie jeder andere; er lässt sich verlangsamen (bis 70 % Tempo, `CONFIG.boss.slowFloor`), aber nicht festhalten.
 
@@ -305,9 +309,9 @@ verdeckt den oberen Rand, darum steht er so nah. Wie der Verschlinger ist er fü
 Alle Zahlen sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht; Name, Ablauf und Belohnung sind erfunden). Drei Auslegungen des Auftrags: Die Rage „steigert die Abklingzeit um 25 %“ wird als *kürzere* Wartezeit
 gelesen (sonst wäre sie keine Rage), die Salve zielt auf die Stelle der Figur beim Beginn, damit sie sich vor dem Einschlag aus der Fläche bewegen kann, und für die Aura zählt, wo die Mitte der Figur im Augenblick des Schadens steht (näher als 2,5 m an der Mitte des Bosses), gleich ob der Schaden von einem Hieb, einem Geschoss oder einem Bodenfeld kommt. Der Kollisionskreis des Bosses lässt die Figur bis auf 2,2 m heran, wer ihm im Nahkampf an den Füßen steht, ist also in der Aura.
 
-**Leben:** 1800 (der Verschlinger hat 4500); es wächst wie das des Verschlingers mit dem Grad der Nacht (`bossHp`). **Beute:** 8 Edelsteine (60 Erfahrung), 6 Münzen zu je 8 Gold und ein Segen; anders als der Verschlinger lässt er keine Kiste fallen.
+**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`); die 1800 der ersten Fassung gelten nicht mehr. **Beute:** 8 Edelsteine (60 Erfahrung), 6 Münzen zu je 8 Gold und ein Segen; anders als der Verschlinger lässt er keine Kiste fallen.
 
-**Wie die Zahlen entstanden.** In einem gestellten Zweikampf (Sekunde 300, ohne Horde, Figur der Stufe 9 oder 10 mit zufällig gewählten Angeboten, Boss mit 1800 Leben, Aura wie oben) schlug der Wildnisläufer ihn aus 7 m, also von außerhalb der Aura, in 32 s,
+**Wie die Zahlen entstanden.** In einem gestellten Zweikampf (Sekunde 300, ohne Horde, Figur der Stufe 9 oder 10 mit zufällig gewählten Angeboten, Boss mit 1800 Leben, Aura wie oben; das war vor der Bossfolge) schlug der Wildnisläufer ihn aus 7 m, also von außerhalb der Aura, in 32 s,
 ohne Schaden zu nehmen (ohne Aura waren es 21 s: Die Aura streckt den Kampf der Fernkämpfer um die Hälfte). Der Kämpfer kommt im Nahkampf nur durch, wenn er den Salven ausweicht und in der Aura bleibt: Dann hatte er den Boss nach 105 s auf 6 % gebracht
 und war bei 0 von 120 Leben; wer in der Fläche der Salve stehen bleibt, wird in jeder Salve festgesetzt und fällt nach etwa 54 s (der Boss hat dann noch 19 %). Der Boss ist also für Fernkämpfer leicht und für den Kämpfer knapp (dessen zufällige Angebote waren hier schwach:
 rund 26 Schaden je Sekunde gegen rund 85 beim Wildnisläufer). Die ersten Stellschrauben sind `hp`, `wurf.damage`, `salve.root` und `aura.outside`. Der Messlauf (`__messlauf`) taugt dafür wenig: Seine Automatik-Figur meidet den Boss; bei den ersten Werten (2400 Leben, 7 Schaden, noch ohne Aura)
@@ -318,7 +322,7 @@ hatte er ihn in 220 s nur beim Kämpfer auf 67 %, bei den anderen Klassen kaum u
 
 ## Der Krähenkönig
 
-Der Zwischenboss erscheint in Minute 8 (Sekunde 480, `CONFIG.kraehenkoenig.from`) am Rand des Bildes, noch vor dem Verschlinger. Er ist ein Nahkämpfer mit zwei Fernangriffen: Er geht auf die Figur zu, bis sie näher ist als 2,4 m (`stand`),
+Der Krähenkönig erscheint am Rand des Bildes, wann ihn der Platz in der [Bossfolge](#die-bossfolge) ruft. Er ist ein Nahkämpfer mit zwei Fernangriffen: Er geht auf die Figur zu, bis sie näher ist als 2,4 m (`stand`),
 und greift an, sobald er sie ansieht (wer hinter ihm läuft, hat Zeit). Wie die anderen Bosse ist er für die Angriffe der Figur ein Gegner wie jeder andere; er lässt sich verlangsamen (bis 70 % Tempo, `CONFIG.boss.slowFloor`), aber nicht festhalten.
 Hat er mehrere Angriffe bereit, wählt er zuerst die Welle, dann den Hieb; der Ruf ist keine Wiederholung, sondern eine Aura.
 
@@ -330,7 +334,7 @@ Hat er mehrere Angriffe bereit, wählt er zuerst die Welle, dann den Hieb; der R
 
 Die Wartezeit der Welle zählt vom Beginn des Angriffs, nicht von seinem Ende. Die erste Welle kommt 3 s nach seinem Erscheinen. Solange er lebt, ist die ganze Horde doppelt so schnell: Ihn schnell zu erschlagen, ist also auch die Antwort auf die rasende Horde.
 
-**Leben:** 3200 (Stachelträger 2000, Verschlinger 4500); es wächst wie das der anderen Bosse mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; wie der Stachelträger lässt er keine Kiste fallen.
+**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; wie der Stachelträger lässt er keine Kiste fallen.
 
 **Was Auftrag und was Auslegung ist.** Vorgegeben waren Name, Zeitpunkt, die drei Angriffe mit ihren Animationen, Wartezeiten, Schaden und die Wirkung des Rufs. Alles andere sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht):
 
@@ -342,6 +346,58 @@ Die Wartezeit der Welle zählt vom Beginn des Angriffs, nicht von seinem Ende. D
 
 **Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Aura ist ein einziger Faktor (`Enemies.rush`), den der König in jedem Bild setzt; im Kampf entsteht nichts Neues.
 Der Messlauf weicht der angekündigten Bahn aus, erreicht Minute 8 mit seiner Automatik-Figur aber derzeit nicht (in der Probe vor diesem Stand fiel sie nach 281, 395 und 404 s, noch bevor irgendein Boss kam); die Werte des Königs sind darum ungeprüfte Startwerte. Er trägt die Felder `kraehenkoenig`, `kraehenkoenigFall`, `kraehenkoenigSchaden`, `kraehenkoenigHiebe` und `kraehenkoenigWellen` ins Ergebnis ein.
+
+## Die Bossfolge
+
+Jede Nacht hat vier Plätze für Bosse, und die vier Bosse verteilen sich in einer Reihenfolge darauf, die der Seed des Laufs festlegt (`bossOrder` in `src/game/bossfolge.ts`: Fisher-Yates mit einem eigenen Strom,
+`deriveSeed(seed, 700)`). Derselbe Seed bringt dieselbe Folge, ein anderer meist eine andere; der Text bei Sonnenaufgang nennt das Schicksal der Bosse in der Reihenfolge, in der sie kamen, und die Lebensleiste zeigt den Boss, der zuerst kam und noch lebt.
+
+| Platz | Erscheint | Leben (vor dem Faktor des Grades) |
+| ----- | --------- | --------------------------------- |
+| 1 | Minute 3 (Sekunde 180) | 2000 |
+| 2 | Minute 6 (Sekunde 360) | 3000 |
+| 3 | Minute 9 (Sekunde 540) | 4000 |
+| 4 | Minute 12 (Sekunde 720) | 5000 |
+
+Die Zahlen stehen in `CONFIG.bossFolge.slots`. Der Platz bestimmt also, **wann** ein Boss erscheint und **wie viel Leben** er hat; **wie hart er zuschlägt, hängt nur an der Bossart** (der Schaden steht im Eintrag des Bosses in `config.ts`),
+nicht am Platz: Der Krähenkönig tut in Minute 3 dasselbe wie in Minute 12. (Das ist die Auslegung der Vorgabe „Der Schaden der Bosse variiert nicht mit der Bossposition“; wer sie anders meint, sagt es.) Das Leben der Bosse
+wächst weiter mit dem Grad der Nacht. Die bisherigen Zeitpunkte (`from` an den einzelnen Bossen) und die Leben der Einzelbosse sind entfallen.
+
+Wo das Spiel vom Platz abhängt, liest es `Game.bossPlan` (die Pläne) und `Game.bossSequence` (die Folge): Die Bosse bekommen beim `reset` ihren Plan, der Text bei Sonnenaufgang und die Lebensleiste nehmen die Folge. Jeder Boss lässt beim Sturz
+einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); die Musik für den Boss läuft, solange einer lebt.
+
+## Der Finsterläufer
+
+Ein Tausendfüßler von **2 m Höhe und 15 m Länge**, der die Figur umkreist, mit einem Rumpf aus einer langen Kette von Gliedern; sein Name steht nicht in der Lore (das Wiki kennt dieses Wesen nicht), Name, Ablauf und Belohnung sind
+Erfindung für das Spiel. Der Kopf bestimmt den Weg, die Glieder folgen seiner Spur, und die Beine schwingen in einer Welle vom Schwanz zum Kopf. Er lässt sich verlangsamen (bis 70 % Tempo, `CONFIG.finsterlaeufer.jagd.slowFloor`),
+aber nicht festhalten, und er kollidiert wie die anderen Bosse nicht mit der Figur.
+
+Er geht auf die Figur zu und kreist sie dann in 6,5 m Abstand ein (`jagd.ring`); der Rumpf legt sich dabei in einem Bogen um sie. Alle zwölf bis zweiundzwanzig Sekunden wechselt er die Richtung des Kreisens. Seine Angriffe:
+
+| Angriff | Ablauf | Zahlen (`CONFIG.finsterlaeufer`) |
+| ------- | ------ | -------------------------------- |
+| **Gifthauch** | Er richtet den Kopf auf; der Boden zeigt einen grünen Kegel, der der Figur langsam folgt. Kurz darauf atmet er Gift aus: Wer im Kegel steht, erleidet in kurzen Abständen Schaden (ein Giftschwaden steigt aus dem Kegel). Er hauchte, wenn die Figur nahe ist und nicht hinter ihm steht (er dreht sich beim Ausholen rasch zu ihr). | `gift`: 6 Schaden alle 0,3 s, 1,6 s lang nach 0,9 s Ankündigung, 10 m weit, Öffnung 0,95 rad, Ruhe 7 s |
+| **Peitschender Schwanz** | Das Ende des Rumpfes (die letzten 6 m) rollt sich aus, der Boden kündigt eine Fläche an, dann schlägt der Schwanz in einem weiten Bogen durch (die Spitze eilt dem Rest nach). Getroffen wird, wer im Augenblick des Schlags in der Fläche steht. | `schwanz`: 26 Schaden, Bogen 2,6 rad, 7 m weit, 1 s Ankündigung, 0,3 s Schlag, Ruhe 6,5 s |
+| **Untergraben** | Er taucht in den Boden (der Rumpf folgt dem Kopf in dasselbe Loch); ein Erdhügel läuft zur Figur und bleibt stehen, sobald er nahe genug ist oder lange genug gelaufen ist. Der Boden kündigt dort eine Fläche an, dann bricht er daraus hervor, der Kopf fliegt ein Stück in die Höhe, der Rumpf folgt aus demselben Loch. Wer in der Fläche steht, erleidet Schaden. Unter der Erde lässt er sich nicht treffen (er ist dann im Spiel als Ziel entfernt). Er gräbt, wenn die Figur weiter weg ist. | `graben`: 32 Schaden, Fläche 3,4 m Radius, 1,1 s Ankündigung, Hügel 12 m/s für höchstens 3,2 s, Ruhe 14 s |
+
+Frühestens greift er nach dem Erscheinen mit dem Gift an (nach 3 s), mit dem Schwanz (nach 5 s) und mit dem Untergraben (nach 8 s, `first`); zwischen zwei Angriffen liegen mindestens 0,9 s (`pause`).
+
+**Leben:** Es kommt vom Platz in der Bossfolge (siehe oben). **Beute:** 10 Edelsteine (90 Erfahrung), 8 Münzen zu je 10 Gold und ein Segen; wie Stachelträger und Krähenkönig lässt er keine Kiste fallen.
+
+**Was Auftrag und was Auslegung ist.** Vorgegeben waren Name, Maße (2 m hoch, 15 m lang), die drei Angriffe und, dass die Werte der Angriffe frei zu wählen sind. Alle Zahlen oben sind darum **Vorschläge und Startwerte**, ungeprüft gegen das Gleichgewicht
+(der Messlauf erreicht die späten Bosse mit seiner Automatik-Figur nicht zuverlässig). Die Mitte der Auslegung:
+
+- Der Schaden der Angriffe hängt nur an der Bossart, nicht am Platz in der Bossfolge.
+- Der Trefferkreis (Radius 1,5 m) sitzt nicht am Kopf, sondern am Glied, das der Figur am nächsten ist, damit jeder Schlag auf den Rumpf zählt (`Enemy.x/z` wird in jedem Bild dorthin gesetzt). Unter der Erde liegt er weit außerhalb der Karte (`HIDDEN`), damit niemand trifft, was nicht zu sehen ist; die Beute fällt dort, wo er stirbt.
+- Der Erdhügel ist Sicht und Warnung, kein Schadensfeld; getroffen wird nur, wer im Augenblick des Ausbruchs in der Fläche steht (wie bei der Stachelsalve).
+- Während des Hauchs und des Schwanzschlags bleibt der Kopf stehen (beim Hauch dreht er sich noch zur Figur), und der Rumpf liegt so, wie ihn die Spur zuletzt gezeichnet hat; da sein Gang dabei ruht, schlängelt er sich kaum und die Beine stehen.
+- Die Schatten der Beine schwingen nicht mit (der Schattendurchlauf nimmt den Shader der Beine nicht).
+
+**Technik.** Das Modell (`public/models/finsterlaeufer.glb`, 7,4 MB) ist die Meshy-Figur eines Tausendfüßlers, die `tools/finsterlaeufer-aufbereiten.py` aufbereitet (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)): Sie macht aus ihr eine Kette
+von Knochen entlang der Achse, verlängert den Rumpf auf 15 m und verkleinert die Texturen. Zur Laufzeit liegt die Kopfspur in einem Ringpuffer (`CAPACITY` 160 Punkte), die Knochen werden nach Bogenlänge hinter dem Kopf abgetastet, der Kopf dreht sich nach seiner Richtung
+und neigt sich nach dem Gefälle der Spur; die Beine schwingen im Vertex-Shader (Attribut `_leg`, Uniform `uWalk`). Alle Bodenzeichen (Kegel, Fläche des Schwanzes, Fläche des Ausbruchs, Erdhügel) nehmen die Pools von `threats.ts`
+und `particles.ts`; im Kampf entsteht nichts Neues. Der Messlauf meidet die angekündigten Flächen (`finsterlaeufer.danger`) und trägt die Felder `finsterlaeufer`, `finsterlaeuferFall` und `finsterlaeuferSchaden` ins Ergebnis ein.
+Die Töne sind vorerst vorhandene Dateien unter neuen Ereignisnamen (`finsterlaeufer.erscheint`, `.gift`, `.schwanz-holt-aus`, `.schwanz`, `.graben`, `.ausbruch`, `.faellt`; austauschbar in `audio.json`).
 
 ## Statistik
 
@@ -878,7 +934,7 @@ Browser spielen erst nach der ersten Eingabe Ton ab: Bis zur ersten Taste oder d
 - **In der Finsternis werden Geräusche gedämpft**, so wie es `finsternis.md` beschreibt („Schritte werden zu Flüstern und Rufe verhallen nach wenigen Metern“):
   In einer Schwade sinkt die Grenzfrequenz, die Lautstärke und die Reichweite; auch die Musik wird dumpf, und ein tiefes Brummen setzt ein.
   Töne, die in einer Schwade entstehen, klingen auch von außen dumpf.
-- Die Musik folgt dem Spiel: Startbildschirm und Klassenwahl, Nacht, dichtere Nacht ab der 8. Minute, Boss (solange der Stachelträger, der Krähenkönig oder der Verschlinger lebt), danach ein kurzes Stück für Sieg oder Niederlage.
+- Die Musik folgt dem Spiel: Startbildschirm und Klassenwahl, Nacht, dichtere Nacht ab der 8. Minute, Boss (solange einer der vier Bosse lebt), danach ein kurzes Stück für Sieg oder Niederlage.
   In der Pause und bei der Wahl einer Stärkung tritt sie zurück.
 - Alle Zahlen der Abmischung stehen in `CONFIG.audio` (`src/config.ts`).
 
@@ -930,6 +986,11 @@ Dateien mit gleichem Namen. Neu erzeugte OGG-Dateien nur einchecken, wenn sich d
   `Stehen` (ruhige Schleife mit Rabenzucken des Kopfes) und `Kraehenruf` (Ausholen, Kopf in den Nacken, Arme wie Flügel nach oben, Zittern). Die Clips entstehen aus Zahlen: je Zeitpunkt eine Drehung je Knochen um eine Achse der Welt auf der Ruhepose;
   es braucht kein Blender, nur Python 3 mit Pillow und NumPy: `python tools/kraehenkoenig-aufbereiten.py kraehenkoenig-original.glb public/models/kraehenkoenig.glb`. Der Augenblick des Rufs (`RUF_ZEITPUNKT`) steht im Skript und in `CONFIG.kraehenkoenig.ruf.callAt` und muss zusammenpassen.
   Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
+- **Finsterläufer aufbereiten**: `tools/finsterlaeufer-aufbereiten.py` macht aus dem starren Meshy-Netz des Tausendfüßlers (eine S-Kurve ohne Skelett, 17 MB) die Spieldatei `public/models/finsterlaeufer.glb` (7,4 MB):
+  Der Rumpf wird entlang einer gemessenen Kernlinie gerade gerichtet (der Hals mit dem Kopf bleibt aufgerichtet), ein Abschnitt wird mehrfach eingesetzt, bis er etwa 15 m lang ist, die Beine werden auf gleiche Länge gebracht, und das Netz bekommt eine
+  Kette von 34 Knochen in gleichen Abständen. Das Spiel setzt jeden Knochen selbst auf die Spur des Kopfes (`src/game/finsterlaeufer.ts`); die Beine schwingen im Shader und brauchen dafür das Attribut `_LEG` (Gewicht und Phase je Eckpunkt).
+  Die Texturen werden 1024 Pixel groß. Es braucht kein Blender, nur Python 3 mit Pillow und NumPy: `python tools/finsterlaeufer-aufbereiten.py finsterlaeufer-original.glb public/models/finsterlaeufer.glb`.
+  Die Maße des geraden Modells stehen im Wurzelknoten (`extras`), das Spiel rechnet daraus seine Meter. Das Original gehört wie die anderen Meshy-Dateien nicht ins Repository.
 - **Sor-Symbol und Favicon**: Das Symbol (`public/sor-symbol.png`, durchsichtiger Hintergrund) steht über dem Titel des Startbildschirms.
   `tools/symbol-erzeugen.py` schneidet es zu und erzeugt daraus `public/favicon.ico` (16, 32 und 48 Pixel); es braucht Python mit Pillow
   (`python tools/symbol-erzeugen.py`, oder mit dem Pfad eines neuen Quellbilds als Argument).

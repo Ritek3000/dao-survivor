@@ -27,6 +27,7 @@ import { Ausruestung } from './ausruestung';
 import { Boerse } from './boerse';
 import { Beute, type LootSettlement } from './beute';
 import { Boss } from './boss';
+import { bossOrder, bossPlans, type BossId, type BossLike, type BossPlan } from './bossfolge';
 import { CameraRig } from './cameraRig';
 import { bindLooks, chooseLook, chosenLook, className, CLASSES, lookOf, TRAITS, type ClassDef, type ClassId, type Look } from './classes';
 import { Coins } from './coins';
@@ -43,7 +44,8 @@ import { loadModels, type Models } from './models';
 import { applyNightStats, NIGHTS, rulesAt, USUAL_NIGHT, type NightDef, type NightId } from './nights';
 import { Pickups } from './pickups';
 import { Player } from './player';
-import { Progression, SEGEN_EVERY_LEVELS, UPGRADES } from './progression';
+import { Progression, UPGRADES } from './progression';
+import { Finsterlaeufer } from './finsterlaeufer';
 import { Kraehenkoenig } from './kraehenkoenig';
 import { Stachelboss } from './stachelboss';
 import { Threats } from './threats';
@@ -135,6 +137,17 @@ export class Game {
   private readonly boss = new Boss();
   private readonly stachelboss = new Stachelboss();
   private readonly kraehenkoenig = new Kraehenkoenig();
+  private readonly finsterlaeufer = new Finsterlaeufer();
+  /** Die vier Bosse mit ihrem Namen, damit Anzeige, Musik und Text sie gleich behandeln. */
+  private readonly bosses: readonly { id: BossId; name: string; boss: BossLike }[] = [
+    { id: 'verschlinger', name: CONFIG.boss.name, boss: this.boss },
+    { id: 'stachelboss', name: CONFIG.stachelboss.name, boss: this.stachelboss },
+    { id: 'kraehenkoenig', name: CONFIG.kraehenkoenig.name, boss: this.kraehenkoenig },
+    { id: 'finsterlaeufer', name: CONFIG.finsterlaeufer.name, boss: this.finsterlaeufer },
+  ];
+  /** Wann und mit wie viel Leben jeder Boss in dieser Nacht kommt, und in welcher Reihenfolge (nach dem Seed, siehe `bossfolge.ts`). */
+  private bossPlan: Readonly<Record<BossId, BossPlan>> = bossPlans(0);
+  private bossSequence: readonly BossId[] = bossOrder(0);
   private readonly dust = new Dust();
   private readonly rig = new CameraRig();
   private readonly move: MoveVector = { x: 0, y: 0 };
@@ -254,6 +267,7 @@ export class Game {
       this.stachelboss.quills.group,
       this.kraehenkoenig.group,
       this.kraehenkoenig.kraehen.group,
+      this.finsterlaeufer.group,
       this.pickups.group,
       this.coins.group,
       this.drops.group,
@@ -327,6 +341,7 @@ export class Game {
     this.boss.setModel(models.boss);
     this.stachelboss.setModel(models.stachelboss);
     this.kraehenkoenig.setModel(models.kraehenkoenig);
+    this.finsterlaeufer.setModel(models.finsterlaeufer);
     this.chest.setModel(models.chest);
     this.world.dress(models.props);
     this.zones.setModel(models.props.get(CONFIG.islands.model.file) ?? null);
@@ -375,6 +390,7 @@ export class Game {
         this.boss.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.stachelboss.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.kraehenkoenig.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
+        this.finsterlaeufer.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         this.arsenal.animate(Math.min(frameSeconds, MAX_FRAME_SECONDS));
         if (this.input.wasPressed('confirm')) this.openSelect();
         else if (this.input.wasPressed('lager')) this.openLagerFromMenu();
@@ -410,6 +426,7 @@ export class Game {
     this.boss.update(dt, this.time, this.player, this.enemies, this.threats, this.world, this.random);
     this.stachelboss.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
     this.kraehenkoenig.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
+    this.finsterlaeufer.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
     this.fields.update(dt);
     this.threats.update(dt, this.player, this.zones);
     this.reportBoss();
@@ -481,6 +498,9 @@ export class Game {
     const kraehen = this.kraehenkoenig.consumeEvent();
     if (kraehen === 'erschienen') this.hud.announce(`${CONFIG.kraehenkoenig.name} kommt`);
     else if (kraehen === 'ruf') this.hud.announce('Der Krähenruf: Die Horde rast');
+    const laeufer = this.finsterlaeufer.consumeEvent();
+    if (laeufer === 'erschienen') this.hud.announce(`${CONFIG.finsterlaeufer.name} kommt`);
+    else if (laeufer === 'graben') this.hud.announce(`${CONFIG.finsterlaeufer.name} gräbt sich ein`);
     if (this.threats.quenched > 0) {
       this.threats.quenched = 0;
       this.hud.announce('Die Feuer erlöschen');
@@ -537,6 +557,10 @@ export class Game {
       }
       if (enemy === this.kraehenkoenig.enemy) {
         this.kraehenkoenigFalls(enemy);
+        return;
+      }
+      if (enemy === this.finsterlaeufer.enemy) {
+        this.finsterlaeuferFalls(enemy);
         return;
       }
       if (enemy !== this.boss.enemy) {
@@ -622,6 +646,29 @@ export class Game {
     this.kraehenkoenig.fall(this.time);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
     this.hud.announce(`${name} fällt · Die Horde wird wieder langsamer`);
+  }
+
+  /**
+   * Der Finsterläufer fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen und ein Segen, keine Kiste (das bleibt dem Verschlinger vorbehalten;
+   * ein Vorschlag, siehe `CONFIG.finsterlaeufer`). Fällt er unter der Erde, kommt er zum Sterben herauf; die Beute liegt dort, wo sein Kopf ist.
+   */
+  private finsterlaeuferFalls(enemy: Enemy): void {
+    const { xp, gems, coins, coinValue, segen, name } = CONFIG.finsterlaeufer;
+    this.finsterlaeufer.deathPoint(enemy);
+    for (let i = 0; i < gems; i++) {
+      const angle = (i / gems) * Math.PI * 2;
+      const distance = 1.6 + this.random() * 2;
+      this.pickups.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, xp / gems);
+    }
+    for (let i = 0; i < coins; i++) {
+      // Zwischen den Edelsteinen, etwas weiter außen.
+      const angle = ((i + 0.5) / coins) * Math.PI * 2;
+      const distance = 2.4 + this.random() * 1.6;
+      this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
+    }
+    this.finsterlaeufer.fall(this.threats, this.time);
+    for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
+    this.hud.announce(`${name} fällt`);
   }
 
   /** Legt einen gefallenen Gegenstand hin; ist kein Platz am Boden, geht er gleich in den Beutel. */
@@ -1159,9 +1206,13 @@ export class Game {
     this.syncLight();
     this.applyBlessings();
     this.threats.reset();
-    this.boss.reset(rules.bossHp);
-    this.stachelboss.reset(rules.bossHp, this.runSeed);
-    this.kraehenkoenig.reset(rules.bossHp, this.runSeed);
+    // Die vier Bosse kommen in einer Reihenfolge, die der Seed bestimmt; der Platz legt Zeitpunkt und Leben fest, der Schaden hängt nur an der Bossart.
+    this.bossSequence = bossOrder(this.runSeed);
+    this.bossPlan = bossPlans(this.runSeed);
+    this.boss.reset(this.bossPlan.verschlinger, rules.bossHp);
+    this.stachelboss.reset(this.bossPlan.stachelboss, rules.bossHp, this.runSeed);
+    this.kraehenkoenig.reset(this.bossPlan.kraehenkoenig, rules.bossHp, this.runSeed);
+    this.finsterlaeufer.reset(this.bossPlan.finsterlaeufer, rules.bossHp, this.runSeed);
     this.hud.setBoss(null);
     this.arsenal.reset(playerClass, this.ausruestung.evolutionsOf(playerClass.id), startWeapon);
     finsternisUniforms.uSense.value = playerClass.id === 'wildnislaeufer' ? 1 : 0;
@@ -1300,13 +1351,8 @@ export class Game {
     this.offerSegen(`${this.segenFor.shift() ?? CONFIG.boss.name} ist gefallen`);
   }
 
+  /** Beim Stufenaufstieg gibt es nur Steigerungen; einen Segen gewährt eine Höhere Macht allein für einen erschlagenen Boss (`openBossSegen`). */
   private openLevelUp(): void {
-    // Auf jeder fünften Stufe antwortet eine Höhere Macht.
-    const level = this.progression.level - (this.pendingLevels - 1);
-    if (level % SEGEN_EVERY_LEVELS === 0 && this.offerSegen(`Stufe ${level}`)) {
-      this.pendingLevels--;
-      return;
-    }
     const candidates: Offer[] = [
       ...this.arsenal.open().map(({ def, rank }) => ({
         key: `angriff:${def.id}`,
@@ -1514,10 +1560,11 @@ export class Game {
       this.hud.showEnd('Lauf abgebrochen', 'Du hast dich aus der Nacht zurückgezogen.', stats, gold, lines);
     } else if (won) {
       this.world.setDawn(1);
-      const fate =
-        this.bossFate(CONFIG.boss.name, this.boss) +
-        this.bossFate(CONFIG.kraehenkoenig.name, this.kraehenkoenig) +
-        this.bossFate(CONFIG.stachelboss.name, this.stachelboss);
+      // Die Bosse stehen in der Reihenfolge, in der sie kamen.
+      const fate = this.bossSequence
+        .map((id) => this.bosses.find((entry) => entry.id === id))
+        .map((entry) => (entry ? this.bossFate(entry.name, entry.boss) : ''))
+        .join('');
       const unlock = unlocked === null ? '' : ` Freigeschaltet: ${this.night.name}, Grad ${unlocked}.`;
       this.hud.showEnd('Sor geht auf', `Du hast die Nacht vor der Mauer überstanden.${fate}${unlock}`, stats, gold, lines);
     } else {
@@ -1646,7 +1693,7 @@ export class Game {
       case 'ended':
         return this.aborted ? 'menue' : this.won ? 'sieg' : 'niederlage';
       default:
-        if (this.boss.enemy || this.kraehenkoenig.enemy || this.stachelboss.enemy) return 'boss';
+        if (this.bosses.some(({ boss }) => boss.enemy)) return 'boss';
         return this.time >= CONFIG.audio.music.lateFrom ? 'nacht-spaet' : 'nacht';
     }
   }
@@ -1692,7 +1739,7 @@ export class Game {
     // Ein paar Versuche reichen: Wer weit weg steht, wird ohnehin nicht gehört. Der Zufall gehört nur dem Ohr.
     for (let attempt = 0; attempt < 6 && alive.length > 0; attempt++) {
       const enemy = alive[Math.floor(Math.random() * alive.length)];
-      if (!enemy || enemy.hp <= 0 || enemy === this.boss.enemy || enemy === this.stachelboss.enemy || enemy === this.kraehenkoenig.enemy) continue;
+      if (!enemy || enemy.hp <= 0 || this.bosses.some(({ boss }) => boss.enemy === enemy)) continue;
       if (Math.hypot(enemy.x - position.x, enemy.z - position.z) > range) continue;
       audio.play(`gegner-laut.${enemy.type.id}`, enemy.x, enemy.z);
       return;
@@ -1709,10 +1756,9 @@ export class Game {
     this.hud.setTrait(this.player.rootedFor > 0 ? 'Festgesetzt' : this.traitLabel);
     this.hud.setIgnite(this.zones.igniteProgress);
     this.hud.setCompass(this.zones.nearestIsland(x, z, this.bearing));
-    // Die Leiste zeigt den Boss, der gerade bedrohlicher ist: der Verschlinger, solange er lebt, dann der Krähenkönig, sonst der Stachelträger.
-    if (this.boss.enemy) this.hud.setBoss(CONFIG.boss.name, this.boss.hpFraction);
-    else if (this.kraehenkoenig.enemy) this.hud.setBoss(CONFIG.kraehenkoenig.name, this.kraehenkoenig.hpFraction);
-    else this.hud.setBoss(this.stachelboss.enemy ? CONFIG.stachelboss.name : null, this.stachelboss.hpFraction);
+    // Die Leiste zeigt den Boss, der zuerst kam und noch lebt (die Bosse kommen im Abstand von drei Minuten, doch einer kann länger bleiben).
+    const shown = this.bossSequence.map((id) => this.bosses.find((entry) => entry.id === id)).find((entry) => entry?.boss.enemy);
+    this.hud.setBoss(shown ? shown.name : null, shown ? shown.boss.hpFraction : 0);
   }
 
   private readonly resize = (): void => {

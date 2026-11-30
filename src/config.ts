@@ -369,19 +369,32 @@ export const CONFIG = {
       },
     ] as readonly EnemyType[],
   },
-  /** Der Verschlinger kommt gegen Ende der Nacht. Wer ihn erschlägt, erhält einen Segen. */
+  /**
+   * Die Folge der Bosse: Jede Nacht hat vier Plätze, und die vier Bosse (Verschlinger, Stachelträger, Krähenkönig, Finsterläufer) verteilen sich
+   * darauf nach dem Seed des Laufs (`game/bossfolge.ts`). Der Platz bestimmt, **wann** der Boss erscheint und **wie viel Leben** er hat; wie hart
+   * er zuschlägt, hängt nur an der Bossart (der Schaden steht bei ihr, nicht beim Platz). Das Leben wächst zusätzlich mit dem Grad der Nacht (`bossHp`).
+   * Wer einen Boss erschlägt, darf einen Segen wählen; beim Stufenaufstieg gibt es keine mehr.
+   */
+  bossFolge: {
+    slots: [
+      { from: 180, hp: 2000 },
+      { from: 360, hp: 3000 },
+      { from: 540, hp: 4000 },
+      { from: 720, hp: 5000 },
+    ] as readonly { from: number; hp: number }[],
+  },
+  /** Der Verschlinger ist einer der vier Bosse. Wer ihn erschlägt, erhält einen Segen und seine Kiste. */
   boss: {
     name: 'Der Verschlinger',
-    /** Sekunde der Nacht, in der er erscheint. */
-    from: 660,
     /**
      * Als Gegner: Trefferkreis, Leben und Schritttempo. `scale` bremst nur den Rückstoß,
-     * `model.height` ist seine Größe im Spiel, `model.stride` die Meter je Durchlauf des Gehens.
+     * `model.height` ist seine Größe im Spiel, `model.stride` die Meter je Durchlauf des Gehens. `hp` gilt nicht: Das Leben kommt vom Platz
+     * in der Bossfolge (`CONFIG.bossFolge`).
      */
     type: {
       id: 'verschlinger',
       model: { file: 'boss1.glb', height: 4, clip: 'Walking', stride: 3.1 },
-      radius: 1.3, scale: 6, speed: 3, hp: 4500, damage: 0, xp: 0, color: 0x4a3a30, from: 0, weight: 0,
+      radius: 1.3, scale: 6, speed: 3, hp: 0, damage: 0, xp: 0, color: 0x4a3a30, from: 0, weight: 0,
     } as EnemyType,
     /** Namen der Animationen in der Datei (ein Teil des Namens genügt). */
     clips: { walk: 'Walking', run: 'Running', idle: 'Idle', hook: 'Left_Hook', dead: 'Dead' },
@@ -402,24 +415,22 @@ export const CONFIG = {
     slowFloor: 0.7,
   },
   /**
-   * Der Stachelträger: ein zweiter Boss, der früh in der Nacht kommt (Sekunde 300) und die Spielfigur aus der Ferne bedrängt. Er wirft Stacheln aus
+   * Der Stachelträger: einer der vier Bosse (Platz und Leben bestimmt die Bossfolge), der die Spielfigur aus der Ferne bedrängt. Er wirft Stacheln aus
    * seinem Rücken und schüttelt ab und zu eine Salve auf eine angekündigte Fläche, deren Stacheln die Figur am Boden festsetzen. Eine Aura schützt
    * ihn zeitweise vor Schaden von außen. Unter 30 % seines Lebens gerät er in Rage. **Namen und alle Zahlen sind Vorschläge und Startwerte** für den Messlauf (`__messlauf`); die Lore
    * kennt dieses Wesen nicht (siehe PR zu v0.23.0).
    */
   stachelboss: {
     name: 'Der Stachelträger',
-    /** Sekunde der Nacht, in der er erscheint. */
-    from: 300,
     /**
-     * Als Gegner: Trefferkreis, Leben und Schritttempo. `scale` bremst nur den Rückstoß, `model.height` ist seine Größe im Spiel (die Stacheln
+     * Als Gegner: Trefferkreis, Leben (gilt nicht, siehe `CONFIG.bossFolge`) und Schritttempo. `scale` bremst nur den Rückstoß, `model.height` ist seine Größe im Spiel (die Stacheln
      * eingerechnet), `model.stride` die Meter je Durchlauf des Gehens: LAUF_STRECKE aus tools/stachelschwein-animieren.py (0,9 m in der Datei,
      * die 1,675 m hoch ist) mal 3,4 / 1,675. Stimmt der Wert nicht, rutschen die Füße.
      */
     type: {
       id: 'stachelboss',
       model: { file: 'stachelschwein.glb', height: 3.4, clip: 'Laufen', stride: 1.83 },
-      radius: 1.4, scale: 6, speed: 3, hp: 2000, damage: 0, xp: 0, color: 0x4a4038, from: 0, weight: 0,
+      radius: 1.4, scale: 6, speed: 3, hp: 0, damage: 0, xp: 0, color: 0x4a4038, from: 0, weight: 0,
     } as EnemyType,
     /** Namen der Animationen in der Datei (ein Teil des Namens genügt; beide Würfe heißen gleich anfangend, darum genau). */
     clips: { idle: 'Stehen', walk: 'Laufen', wurf: 'Stachelwurf', wurf2: 'Stachelwurf2', salve: 'Stachelsalve', dead: 'Tod' },
@@ -480,7 +491,7 @@ export const CONFIG = {
     aura: { first: 3, interval: 6, duration: 3, radius: 5, outside: 0.10 },
   },
   /**
-   * Der Krähenkönig: ein Zwischenboss in Minute 8 (Sekunde 480), zwischen dem Stachelträger (300) und dem Verschlinger (660). Er ist ein Nahkämpfer
+   * Der Krähenkönig: einer der vier Bosse (Platz und Leben bestimmt die Bossfolge). Er ist ein Nahkämpfer
    * mit zwei Angriffen: dem Krallenhieb und der Krähenwelle (ein Schwarm, der in einer angekündigten Bahn auf die Figur zurast); dazu kommt der
    * Krähenruf als Aura, die jeden anderen Gegner der Karte schneller macht, solange er lebt. **Name und alle Zahlen sind Vorschläge und Startwerte**;
    * die Lore kennt dieses Wesen nicht. Vorgegeben waren: Hieb alle 0,9 s mit 15 Schaden; Welle alle 4 s mit 30 Schaden in 1,7 s; Ruf (zuerst alle 8 s,
@@ -488,17 +499,15 @@ export const CONFIG = {
    */
   kraehenkoenig: {
     name: 'Der Krähenkönig',
-    /** Sekunde der Nacht, in der er erscheint. */
-    from: 480,
     /**
-     * Als Gegner: Trefferkreis, Leben und Schritttempo. `scale` bremst nur den Rückstoß, `model.height` ist seine Größe im Spiel (die Datei ist 2,7 m hoch),
+     * Als Gegner: Trefferkreis, Leben (gilt nicht, siehe `CONFIG.bossFolge`) und Schritttempo. `scale` bremst nur den Rückstoß, `model.height` ist seine Größe im Spiel (die Datei ist 2,7 m hoch),
      * `model.stride` die Meter je Durchlauf des Gehens: Die Füße am Boden gleiten in der Datei mit 2,27 m/s, ein Durchlauf dauert 1,033 s; das ergibt
      * 2,35 m, mal 3,4 / 2,7 für die Größe im Spiel. Stimmt der Wert nicht, rutschen die Füße.
      */
     type: {
       id: 'kraehenkoenig',
       model: { file: 'kraehenkoenig.glb', height: 3.4, clip: 'Walking', stride: 2.95 },
-      radius: 1.0, scale: 6, speed: 3, hp: 3200, damage: 0, xp: 0, color: 0x1c1a24, from: 0, weight: 0,
+      radius: 1.0, scale: 6, speed: 3, hp: 0, damage: 0, xp: 0, color: 0x1c1a24, from: 0, weight: 0,
     } as EnemyType,
     /** Namen der Animationen in der Datei (ein Teil des Namens genügt). „Stehen“ und „Kraehenruf“ legt tools/kraehenkoenig-aufbereiten.py an, die anderen bringt Meshy mit. */
     clips: { idle: 'Stehen', walk: 'Walking', klaue: 'Charged_Upward_Slash', welle: 'Skill_03', ruf: 'Kraehenruf', dead: 'Dead' },
@@ -547,6 +556,90 @@ export const CONFIG = {
      * Bild: der rote Ring, der sich beim Ruf ausbreitet.
      */
     ruf: { seconds: 1.8, callAt: 0.72, radius: 25, speed: 2 },
+  },
+  /**
+   * Der Finsterläufer: ein Riesenhundertfüßer, einer der vier Bosse (Platz und Leben bestimmt die Bossfolge), 15 m lang und 2 m hoch. Der Kopf geht voran, jedes Stück
+   * des Rumpfes folgt der Spur des Stücks vor ihm (`game/finsterlaeufer.ts`), und die Beine laufen in einer Welle. Er hat drei Angriffe: Gifthauch (ein Kegel
+   * vor dem Kopf), Peitschender Schwanz (das Ende schlägt in einem weiten Bogen) und Untergraben (er verschwindet im Boden, ein Hügel wandert zur Figur,
+   * dann bricht er unter ihr aus). **Name, alle Zahlen und die Form der drei Angriffe sind Vorschläge und Startwerte** für den Messlauf; die Lore kennt dieses
+   * Wesen nicht (Finsterläufer ist ein Name des Spiels, kein Wesen des Wikis). Vorgegeben waren Name, Maße und die drei Angriffe.
+   */
+  finsterlaeufer: {
+    name: 'Der Finsterläufer',
+    /**
+     * Als Gegner: Trefferkreis, Leben (gilt nicht, siehe `CONFIG.bossFolge`) und Tempo des Kopfes. `model.height` ist die Höhe des Rumpfes von den Füßen bis zu den
+     * Dornen (2 m); die Länge (`length`) steht daneben, weil die Datei ein Skelett aus einer Kette hat und kein Gehen (`clip`, `stride` gelten nicht).
+     * Sein Trefferkreis sitzt dort, wo der Rumpf der Figur am nächsten ist, nicht am Kopf: Wo sie ihn auch angreift, trifft sie ihn.
+     */
+    type: {
+      id: 'finsterlaeufer',
+      model: { file: 'finsterlaeufer.glb', height: 2, clip: '', stride: 0 },
+      radius: 1.5, scale: 6, speed: 5, hp: 0, damage: 0, xp: 0, color: 0x3a1a16, from: 0, weight: 0,
+    } as EnemyType,
+    /** Länge von der Schwanzspitze bis zu den Giftklauen, in Metern. */
+    length: 15,
+    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; eine Kiste bleibt dem Verschlinger. */
+    xp: 90,
+    gems: 10,
+    coins: 8,
+    coinValue: 10,
+    segen: 1,
+    /**
+     * Jagd: Der Kopf geht auf die Figur zu und kreist sie dann in `ring` Metern ein (der Rumpf legt sich dabei in einem Bogen um sie, sodass auch das Ende
+     * in ihrer Nähe liegt). `turnRate` = wie schnell sich der Kopf dreht (Radiant je Sekunde); alle `flip` Sekunden (von bis, zufällig) wechselt er die Richtung des Kreisens.
+     * `slowFloor` = auf diesen Anteil seines Tempos lässt er sich höchstens bremsen. `recycle` = ab so vielen Metern Abstand taucht er am Rand des Bildes wieder auf.
+     */
+    jagd: { ring: 6.5, turnRate: 1.8, flip: [12, 22] as readonly [number, number], slowFloor: 0.7 },
+    /** Sekunden, nach denen er zum ersten Mal angreift (nach dem Erscheinen), und die Pause zwischen zwei Angriffen. */
+    first: { gift: 3, schwanz: 5, graben: 8 },
+    pause: 0.9,
+    /**
+     * Gifthauch: Er richtet sich auf (Kopf `lift` Meter hoch), der Boden kündigt einen Kegel an (Öffnung `arc` Radiant, `reach` Meter weit), `windup` Sekunden
+     * später atmet er `seconds` Sekunden lang Gift aus. Wer im Kegel steht, erleidet alle `tick` Sekunden `damage`. Der Kegel folgt der Figur langsam
+     * (`follow`, Radiant je Sekunde), damit sie sich bewegen muss. Er hauchte, wenn sie näher ist als `trigger` Meter (Kopf zur Mitte der Figur) und nicht in seinem
+     * Rücken steht (er dreht sich beim Ausholen rasch zu ihr); danach `cooldown` Sekunden Ruhe.
+     */
+    gift: { trigger: 10, windup: 0.9, seconds: 1.6, reach: 10, arc: 0.95, damage: 6, tick: 0.3, follow: 0.55, lift: 0.9, cooldown: 7 },
+    /**
+     * Peitschender Schwanz: Das Ende des Rumpfes (die letzten `length` Meter, der Dreh- und Angelpunkt `pivot` liegt `length` Meter vor der Spitze) schlägt in einem
+     * Bogen von `arc` Radiant. Er kündigt die Fläche am Boden an, holt `windup` Sekunden lang aus (der Schwanz rollt sich zur Gegenseite), schlägt in `sweep` Sekunden
+     * durch (die Spitze eilt dem Rest nach: `lag` Sekunden je Meter) und trifft, wer im Augenblick des Schlags in der Fläche steht. Er schlägt zu, wenn die Figur
+     * näher ist als `trigger` Meter am Angelpunkt; die Fläche reicht `reach` Meter.
+     */
+    schwanz: { length: 6, trigger: 7, reach: 7, arc: 2.6, windup: 1, sweep: 0.3, lag: 0.03, damage: 26, cooldown: 6.5, recover: 0.7, lift: 1.1 },
+    /**
+     * Untergraben: Er taucht in `dive` Sekunden `depth` Meter tief in den Boden (der Rumpf folgt dem Kopf in dasselbe Loch). Ein Hügel läuft mit `speed` m/s zur
+     * Figur (`turnRate`); er hält an, sobald er näher ist als `lock` Meter oder `track` Sekunden gelaufen ist (und der ganze Rumpf unter der Erde ist), und
+     * merkt sich ihren Ort. Der Boden kündigt dort eine Fläche mit `radius` Metern an; `warn` Sekunden später bricht er aus: Wer in der Fläche steht, erleidet
+     * `damage`. Der Kopf fliegt dabei in `burst` Sekunden `apex` Meter hoch (und `carry` Meter weiter), der Rumpf folgt aus demselben Loch. Er gräbt, wenn die Figur
+     * weiter weg ist als `minDistance` Meter; danach `cooldown` Sekunden Ruhe. Unter der Erde lässt er sich nicht treffen.
+     */
+    graben: {
+      minDistance: 9,
+      depth: 3.8,
+      dive: 1,
+      speed: 12,
+      turnRate: 3,
+      lock: 6,
+      track: 3.2,
+      warn: 1.1,
+      radius: 3.4,
+      damage: 32,
+      burst: 1,
+      apex: 2.2,
+      carry: 4,
+      cooldown: 14,
+    },
+    /**
+     * Beine: Die Beine schwingen im Shader nach vorn und hinten (`swing`, in Einheiten der Datei) und werden dabei gehoben (`lift`); die Welle läuft vom Schwanz zum Kopf.
+     * Sie dreht sich mit seinem Tempo (`stride` Meter je Welle des Gehens, ein Schätzwert; stimmt er nicht, rutschen die Füße ein wenig).
+     */
+    beine: { swing: 0.07, lift: 0.06, stride: 1.6 },
+    /**
+     * Rumpf: Er schlängelt sich. `wave` = Ausschlag zur Seite in Metern (am Kopf null, nach hinten stärker), `waveLength` = Meter je Welle, `waveSpeed` = Wellen je
+     * Sekunde bei vollem Tempo. Das ist nur das Bild; die Spur selbst bleibt glatt, und der Trefferkreis hängt nicht daran.
+     */
+    schlaengeln: { wave: 0.5, waveLength: 7, waveSpeed: 0.7 },
   },
   /**
    * Gold: Münzen aus Gegnern, Sold für die überlebte Zeit und die Siegprämie. Es bezahlt zwischen den Nächten beim Händler

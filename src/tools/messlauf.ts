@@ -72,6 +72,13 @@ interface Internals {
     lane: { active: boolean; x: number; z: number; heading: number };
     kraehen: { hits: number };
   };
+  finsterlaeufer: {
+    appeared: boolean;
+    slain: boolean;
+    slainAt: number;
+    /** Liegt der Punkt in einer Fläche, die der Finsterläufer angekündigt hat? */
+    danger(x: number, z: number, margin: number): boolean;
+  };
   zones: {
     islands: { x: number; z: number; state: 'unlit' | 'burning' | 'spent' }[];
     zoneAt(x: number, z: number): Zone;
@@ -171,6 +178,10 @@ export interface NightResult {
   kraehenkoenigSchaden: number;
   kraehenkoenigHiebe: number;
   kraehenkoenigWellen: number;
+  /** Was aus dem Finsterläufer wurde (wie `boss`), die Sekunde seines Falls und der Schaden, den er der Figur zufügte. */
+  finsterlaeufer: string;
+  finsterlaeuferFall: number;
+  finsterlaeuferSchaden: number;
   /** Die Segen, die in dieser Nacht gewählt wurden. */
   segen: string[];
   /** Gold, das die Nacht der Geldbörse eingebracht hat (Münzen, Sold und Prämie; ohne den Verkauf überzähliger Gegenstände). */
@@ -263,6 +274,8 @@ function steer(g: Internals, style: Style, previous: number, out: MoveVector): n
       const across = (px - lane.x) * Math.cos(lane.heading) - (pz - lane.z) * Math.sin(lane.heading);
       if (along > -1 && along < CONFIG.kraehenkoenig.welle.length && Math.abs(across) < CONFIG.kraehenkoenig.welle.width / 2 + 0.8) value -= 5;
     }
+    // Und aus Giftkegel, Schwanzbogen und der Stelle, an der der Finsterläufer ausbricht.
+    if (g.finsterlaeufer.danger(px, pz, 0.6)) value -= 5;
     if (island) value -= (Math.hypot(island.x - px, island.z - pz) / 10) * lightPull;
     const fromCenter = Math.hypot(px, pz);
     if (fromCenter > CONFIG.world.radius - 10) value -= (fromCenter - (CONFIG.world.radius - 10)) * 0.8;
@@ -341,6 +354,9 @@ async function playNight(
     kraehenkoenigSchaden: 0,
     kraehenkoenigHiebe: 0,
     kraehenkoenigWellen: 0,
+    finsterlaeufer: 'nicht erschienen',
+    finsterlaeuferFall: 0,
+    finsterlaeuferSchaden: 0,
     segen: [],
     gold: 0,
     beute: { normal: 0, selten: 0, rar: 0, legendaer: 0 },
@@ -402,6 +418,7 @@ async function playNight(
       result.treffer++;
       if (attacker && attacker.type === CONFIG.stachelboss.type) result.stachelbossSchaden += before - this.hp;
       if (attacker && attacker.type === CONFIG.kraehenkoenig.type) result.kraehenkoenigSchaden += before - this.hp;
+      if (attacker && attacker.type === CONFIG.finsterlaeufer.type) result.finsterlaeuferSchaden += before - this.hp;
     }
   };
   const move: MoveVector = { x: 0, y: 0 };
@@ -485,6 +502,8 @@ async function playNight(
   result.kraehenkoenigFall = g.kraehenkoenig.slain ? Math.round(g.kraehenkoenig.slainAt) : 0;
   result.kraehenkoenigHiebe = g.kraehenkoenig.clawHits;
   result.kraehenkoenigWellen = g.kraehenkoenig.kraehen.hits;
+  result.finsterlaeufer = g.finsterlaeufer.slain ? 'erschlagen' : g.finsterlaeufer.appeared ? 'überlebt' : 'nicht erschienen';
+  result.finsterlaeuferFall = g.finsterlaeufer.slain ? Math.round(g.finsterlaeufer.slainAt) : 0;
   result.segen = g.progression.blessed.map((segen) => segen.name);
   result.gold = g.boerse.gold - goldBefore - soldGold;
   for (const weapon of g.arsenal.owned) {

@@ -41,7 +41,7 @@ export interface Enemy {
   strikeIn: number;
   /** Radius der Finsternis, die er mit sich trägt; 0 = keine. */
   mantle: number;
-  /** Bewegt sich nicht von selbst: Die Bosse werden von boss.ts, stachelboss.ts und kraehenkoenig.ts geführt. */
+  /** Bewegt sich nicht von selbst: Die Bosse werden von boss.ts, stachelboss.ts, kraehenkoenig.ts und finsterlaeufer.ts geführt. */
   driven: boolean;
   /** Wie lange er ohne Unterbrechung im Glutkreis des Magiers steht (Sekunden) und wann er zuletzt darin war (Spielzeit); Glut formen, Rang 4. */
   scorch: number;
@@ -91,6 +91,7 @@ const LARGEST_RADIUS = Math.max(
   CONFIG.boss.type.radius,
   CONFIG.stachelboss.type.radius,
   CONFIG.kraehenkoenig.type.radius,
+  CONFIG.finsterlaeufer.type.radius,
   ...TYPES.map((type) => type.radius),
 );
 /** Jedes Bodenfeld kann ein Köder sein, mehr als Felder gibt es nie. */
@@ -292,7 +293,7 @@ export class Enemies {
       enemy.z += enemy.pushZ * dt;
       enemy.pushX *= pushDecay;
       enemy.pushZ *= pushDecay;
-      // Die Bosse führen boss.ts, stachelboss.ts und kraehenkoenig.ts: Sie laufen, stürmen, schlagen und werfen nach eigenen Regeln.
+      // Die Bosse führen boss.ts, stachelboss.ts, kraehenkoenig.ts und finsterlaeufer.ts: Sie laufen, stürmen, schlagen und werfen nach eigenen Regeln.
       if (enemy.driven) continue;
 
       let dx = playerX - enemy.x;
@@ -541,10 +542,11 @@ export class Enemies {
 
   /**
    * Stellt einen einzelnen Gegner an eine feste Stelle, etwa den Verschlinger.
-   * Er zählt wie jeder andere als Ziel der Angriffe, bewegt sich aber nicht von selbst. `hpFactor` verändert sein Leben (der Grad der Nacht).
+   * Er zählt wie jeder andere als Ziel der Angriffe, bewegt sich aber nicht von selbst. `hp` ist sein Leben: das seines Platzes in der Bossfolge
+   * mal dem Faktor des Grades der Nacht (`bossfolge.ts`).
    */
-  summon(type: EnemyType, x: number, z: number, hpFactor = 1): Enemy {
-    const enemy = this.fresh(type, type.hp * hpFactor);
+  summon(type: EnemyType, x: number, z: number, hp: number): Enemy {
+    const enemy = this.fresh(type, hp);
     enemy.x = x;
     enemy.z = z;
     enemy.driven = true;
