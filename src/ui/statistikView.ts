@@ -6,13 +6,15 @@
  * und zeigt zur gewählten Zeile dasselbe (ohne Fertigkeiten, die gehören einer Klasse). "Höchster Grad" nennt je Nachtart den höchsten
  * geschafften Grad und die Klasse, die ihn zuerst geschafft hat. Jede Zahl steht mit ihrem Anteil daneben.
  *
- * Die Anzeige bekommt eine fertige `Auswertung` (`core/auswertung.ts`) und liest nichts selbst: Dieselbe Anzeige zeigt die eigenen
+ * Über allem steht der Schalter *Normal | Experte*: Der Expertenmodus zählt für sich (eigene Grade, siehe `game/grade.ts`), und alle Reiter zeigen dann seine Nächte.
+ *
+ * Die Anzeige bekommt eine fertige `Auswertungen` (`core/auswertung.ts`) und liest nichts selbst: Dieselbe Anzeige zeigt die eigenen
  * Nächte im Spiel und später die aller Spieler auf einer eigenen Seite. Sie schreibt nur ins DOM und kennt keine Spielregeln,
  * nur die Namen (`CLASSES`, `UPGRADES`, `SEGEN`, Angriffe).
  */
 
 import './statistik.css';
-import { emptyTally, type Auswertung, type Tally } from '../core/auswertung';
+import { emptyTally, type Auswertung, type Auswertungen, type Tally } from '../core/auswertung';
 import { CONFIG } from '../config';
 import { className, CLASSES, type ClassDef } from '../game/classes';
 import { NIGHTS, type NightDef } from '../game/nights';
@@ -35,6 +37,10 @@ export interface StatistikTexts {
   emptyClassNight(name: string, night: string): string;
   /** Steht dort, wo die Auswertung die Aufschlüsselung nach Klasse und Nachtart nicht mitbringt (siehe `StatistikView.outdated`). */
   outdated: string;
+  /** Steht im Expertenmodus anstelle von `empty`, `emptyClass`, `emptyNights` und `emptyClassNight`, wenn es dort für die Auswahl keine Nacht gibt. */
+  emptyExpert: string;
+  /** Steht im Expertenmodus, wenn die Quelle ihn nicht kennt (eine Sammelstelle mit altem SQL-Stand). */
+  expertUnknown: string;
 }
 
 export const OWN_TEXTS: StatistikTexts = {
@@ -43,7 +49,16 @@ export const OWN_TEXTS: StatistikTexts = {
   emptyNights: 'Noch keine Nacht mit bekannter Nachtart. Sobald eine Nacht endet, erscheint sie hier mit ihrer Nachtart und ihrem Grad.',
   emptyClassNight: (name, night) => `Mit ${name} hast du noch keine Nacht der Art „${night}“ gespielt.`,
   outdated: 'Diese Auswertung enthält die Aufschlüsselung nach Klasse und Nachtart noch nicht.',
+  emptyExpert: 'Noch keine Nacht im Expertenmodus gespielt. Hat eine Klasse eine Nachtart geschafft, steht ihr dort der Expertenmodus offen.',
+  expertUnknown: 'Diese Auswertung kennt den Expertenmodus nicht.',
 };
+
+/** Was der Expertenmodus ist, kurz, unter dem Schalter (siehe `game/grade.ts`). */
+const EXPERT_NOTE =
+  'Nächte im Expertenmodus: Die Auren der Bosse gehen von Boss zu Boss, und die Grade zählen für sich. Ein Grad 2 als Experte ist nicht der Grad 2 der Nachtart.';
+
+/** Die zwei Arten von Nächten, zwischen denen die Anzeige umschaltet. */
+type Mode = 'normal' | 'expert';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -167,7 +182,9 @@ export class StatistikView {
    * zuletzt der höchste Grad.
    */
   private tab = 0;
-  private data: Auswertung | null = null;
+  private all: Auswertungen | null = null;
+  /** Welche Nächte die Reiter zeigen: die des Grundmodus oder die des Expertenmodus. Er bleibt beim Wechsel des Reiters stehen. */
+  private mode: Mode = 'normal';
   /** Der Unterreiter der Klasse: leer für "Gesamt", sonst die Kennung der Nachtart. Er bleibt beim Wechsel der Klasse stehen, damit man sie vergleichen kann. */
   private classNight = '';
   /** Der gewählte Grad im Unterreiter einer Nachtart; `null` heißt alle Grade. Ob es ihn für die Klasse gibt, prüft `resolveClassView`. */
@@ -182,10 +199,24 @@ export class StatistikView {
     private readonly texts: StatistikTexts = OWN_TEXTS,
   ) {}
 
-  /** Zeigt die Auswertung; der Reiter bleibt, wo er war. */
-  show(data: Auswertung): void {
-    this.data = data;
+  /** Zeigt die Auswertung; Reiter und Modus bleiben, wo sie waren. */
+  show(data: Auswertungen): void {
+    this.all = data;
     this.render();
+  }
+
+  /** Wechselt zwischen Grundmodus und Expertenmodus (Taste E); gibt zurück, ob sich etwas getan hat. */
+  toggleMode(): boolean {
+    return this.setMode(this.mode === 'normal' ? 'expert' : 'normal');
+  }
+
+  private setMode(mode: Mode): boolean {
+    if (mode === this.mode || !this.all) return false;
+    this.mode = mode;
+    // Was im anderen Modus gewählt war (Unterreiter, Grad, Zeile), gibt es hier vielleicht nicht; die Anzeige prüft es und fällt zurück.
+    this.scroller.scrollTop = 0;
+    this.render();
+    return true;
   }
 
   /** Wechselt den Reiter um `delta` weiter (mit Umbruch); gibt zurück, ob sich etwas getan hat. */
@@ -203,15 +234,44 @@ export class StatistikView {
   }
 
   private render(): void {
-    const { data } = this;
+    const { all } = this;
     this.root.replaceChildren();
-    if (!data) return;
+    if (!all) return;
+    const data = this.mode === 'expert' ? all.expert : all.normal;
+    this.root.append(this.modeBar(all));
+    if (this.mode === 'expert') this.root.append(el('p', 'stats-note stats-mode-note', all.expertKnown ? EXPERT_NOTE : this.texts.expertUnknown));
     this.root.append(this.tabs(data));
     const playerClass = CLASSES[this.tab - 1];
     if (this.tab === 0) this.root.append(this.overview(data));
     else if (playerClass) this.root.append(this.classPage(playerClass, data));
     else if (this.tab === CLASSES.length + 1) this.root.append(this.nightsPage(data));
     else this.root.append(this.highestPage(data));
+  }
+
+  /** Der Schalter *Normal | Experte* mit der Zahl der Nächte in jedem Modus. */
+  private modeBar(all: Auswertungen): HTMLElement {
+    const bar = el('div', 'stats-tabs stats-modes');
+    bar.setAttribute('role', 'tablist');
+    const entries: { mode: Mode; label: string; nights: number }[] = [
+      { mode: 'normal', label: 'Normal', nights: all.normal.total.nights },
+      { mode: 'expert', label: 'Experte', nights: all.expert.total.nights },
+    ];
+    for (const entry of entries) {
+      const selected = entry.mode === this.mode;
+      const button = el('button', selected ? 'stats-tab selected' : 'stats-tab', entry.label);
+      button.type = 'button';
+      button.title = 'Modus wechseln (E)';
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(selected));
+      button.append(el('small', '', entry.mode === 'expert' && !all.expertKnown ? 'unbekannt' : nightsLabel(entry.nights)));
+      button.addEventListener('click', () => {
+        // Der Fokus bliebe sonst am Knopf hängen; Enter und die Pfeiltasten gehören aber dem Spiel.
+        button.blur();
+        this.setMode(entry.mode);
+      });
+      bar.append(button);
+    }
+    return bar;
   }
 
   private tabs(data: Auswertung): HTMLElement {
@@ -247,7 +307,7 @@ export class StatistikView {
   private overview(data: Auswertung): HTMLElement {
     const page = el('div', 'stats-grid');
     if (data.total.nights === 0) {
-      page.append(el('p', 'stats-empty', this.texts.empty));
+      page.append(el('p', 'stats-empty', this.emptyText(this.texts.empty)));
       return page;
     }
     const section = card('Gespielte Klassen', true);
@@ -286,14 +346,14 @@ export class StatistikView {
     const page = el('div', 'stats-grid');
     const total = data.byClass[playerClass.id];
     if (!total || total.nights === 0) {
-      page.append(el('p', 'stats-empty', this.texts.emptyClass(className(playerClass))));
+      page.append(el('p', 'stats-empty', this.emptyText(this.texts.emptyClass(className(playerClass)))));
       return page;
     }
     const view = this.resolveClassView(playerClass, data, total);
     page.append(this.classFilter(playerClass, data, view));
     if (!view.tally) {
       const night = NIGHTS.find((candidate) => candidate.id === view.night);
-      const text = this.outdated(data) ? this.texts.outdated : this.texts.emptyClassNight(className(playerClass), night?.name ?? view.night);
+      const text = this.outdated(data) ? this.texts.outdated : this.emptyText(this.texts.emptyClassNight(className(playerClass), night?.name ?? view.night));
       page.append(el('p', 'stats-empty', text));
       return page;
     }
@@ -318,6 +378,12 @@ export class StatistikView {
     const ofGrade = wanted === null ? undefined : grades[wanted];
     if (wanted !== null && ofGrade && ofGrade.nights > 0) return { night, grade: wanted, tally: ofGrade };
     return { night, grade: null, tally: ofNight && ofNight.nights > 0 ? ofNight : undefined };
+  }
+
+  /** Der Text für eine leere Seite: im Expertenmodus der des Expertenmodus (oder der Hinweis, dass die Quelle ihn nicht kennt), sonst `text`. */
+  private emptyText(text: string): string {
+    if (this.mode === 'normal') return text;
+    return this.all?.expertKnown === false ? this.texts.expertUnknown : this.texts.emptyExpert;
   }
 
   /**
@@ -490,7 +556,7 @@ export class StatistikView {
     const page = el('div', 'stats-grid');
     const pick = this.resolvePick(data);
     if (!pick) {
-      page.append(el('p', 'stats-empty', this.texts.emptyNights));
+      page.append(el('p', 'stats-empty', this.emptyText(this.texts.emptyNights)));
       return page;
     }
     page.append(this.nightTable(data, pick));
@@ -508,7 +574,7 @@ export class StatistikView {
   private highestPage(data: Auswertung): HTMLElement {
     const page = el('div', 'stats-grid');
     if (this.knownNights(data) === 0) {
-      page.append(el('p', 'stats-empty', this.texts.emptyNights));
+      page.append(el('p', 'stats-empty', this.emptyText(this.texts.emptyNights)));
       return page;
     }
     if (this.outdated(data)) {

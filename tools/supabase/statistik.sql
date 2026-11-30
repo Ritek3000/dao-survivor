@@ -8,6 +8,12 @@
 -- Das alte Spiel (ohne die Felder) arbeitet mit der neuen Datenbank weiter, die Reihenfolge ist also: erst Datenbank, dann Spiel.
 -- Version 0.26.0 erweitert nur `stats_overview` (`byClassNight`, `byClassNightGrade`, `highestGrade`); die Tabelle bleibt. Ein Spiel
 -- mit 0.26.0 gegen eine Datenbank von 0.25.0 laeuft, nur fehlen den Reitern der Klassen die Nachtarten und dem Reiter "Hoechster Grad" die Zeilen.
+-- Version 0.37.0 bringt die Spalte `expert` (Experten-Naechte, bei denen die Auren von Boss zu Boss weitergegeben werden) und teilt
+-- `stats_overview` in zwei Haelften: Die Zaehler der gewoehnlichen Naechte stehen wie bisher auf der obersten Ebene, die der
+-- Experten-Naechte unter dem Schluessel `expert` (gleiche Form). Beide Haelften zaehlen getrennt, auch `highestGrade`.
+-- Auch hier gilt: erst Datenbank, dann Spiel. Das Spiel sendet `expert` nur bei Experten-Naechten; gegen eine Datenbank ohne die
+-- Spalte werden gewoehnliche Naechte weiter angenommen, nur Experten-Naechte werden abgelehnt (und gehen verloren). Ein Spiel mit
+-- 0.37.0 gegen eine Funktion von 0.36.0 zeigt die gewoehnliche Statistik, im Experten-Reiter steht dann ein Hinweis.
 -- Die letzte Zeile gibt den Schluessel fuer den Link der globalen Seite aus (siehe README, Abschnitt "Sammelstelle").
 --
 -- Was das Spiel schreiben darf: nur neue Zeilen in `runs` (RLS: INSERT fuer `anon`, sonst nichts).
@@ -32,13 +38,17 @@ create table if not exists public.runs (
   skills jsonb not null default '{}' check (jsonb_typeof(skills) = 'object' and octet_length(skills::text) <= 2000),
   -- Nachtart (NightId aus src/game/nights.ts) und gewaehlter Grad; seit 0.25.0. Leer (null) bei Naechten, die sie nicht melden.
   night_id text check (night_id ~ '^[a-z0-9-]{1,40}$'),
-  grade integer check (grade between 0 and 99)
+  grade integer check (grade between 0 and 99),
+  -- Experten-Nacht (Auren wandern von Boss zu Boss); seit 0.37.0. Alle Naechte davor waren gewoehnliche Naechte, also `false`.
+  expert boolean not null default false
 );
 
 -- Fuer Datenbanken, die vor 0.25.0 eingerichtet wurden: die zwei Spalten nachruesten. Wo sie schon da sind, tut das nichts.
 -- Die Spalten duerfen leer sein: Alte Naechte kennen sie nicht, und ein noch nicht aktualisiertes Spiel sendet sie nicht.
 alter table public.runs add column if not exists night_id text check (night_id ~ '^[a-z0-9-]{1,40}$');
 alter table public.runs add column if not exists grade integer check (grade between 0 and 99);
+-- Seit 0.37.0: `expert`. Bestehende Zeilen werden zu gewoehnlichen Naechten (`false`); ein Spiel ohne das Feld schreibt ebenfalls `false`.
+alter table public.runs add column if not exists expert boolean not null default false;
 
 -- Naechte aus Fassungen vor 0.21.0 waren gewoehnliche Naechte im Grad 0 (Nachtarten und Grade gab es noch nicht): nachtragen.
 -- Naechte aus 0.21 bis 0.24 bleiben leer, denn dort ist nicht mehr zu erraten, welche Nachtart gewaehlt war. Wiederholbar.
@@ -90,8 +100,13 @@ on conflict (key) do nothing;
 -- in Millisekunden seit 1970.
 -- Naechte aus Entwicklungsfassungen (Fassung mit Endung "-dev") zaehlen nicht mit. Wer die Form der Zaehler aendert, aendert
 -- beides: diese Funktion und `tallyRun` / `evaluate` in src/core/auswertung.ts.
+--
+-- Seit 0.37.0 gibt es die Zaehler zweimal: einmal fuer die gewoehnlichen Naechte, einmal fuer die Experten-Naechte (`expert`).
+-- `stats_overview` liefert die gewoehnlichen auf der obersten Ebene und die Experten-Zaehler unter dem Schluessel `expert`
+-- (`parseAuswertungen` in src/core/auswertung.ts liest beides). Die Arbeit macht `stats_counters(is_expert)`; sie prueft keinen
+-- Schluessel und darf deshalb nur von `stats_overview` aus erreichbar sein (unten: kein Recht fuer `anon`).
 -- ---------------------------------------------------------------------------------------------------------------------
-create or replace function public.stats_overview(token text)
+create or replace function public.stats_counters(is_expert boolean)
 returns jsonb
 language plpgsql
 stable
@@ -101,12 +116,8 @@ as $$
 declare
   result jsonb;
 begin
-  if token is null or token <> (select value from public.stats_config where key = 'token') then
-    raise exception 'Falscher Schluessel' using errcode = '42501';
-  end if;
-
   with live as (
-    select * from public.runs where game_version !~ '-dev$'
+    select * from public.runs where game_version !~ '-dev$' and expert = is_expert
   ),
   -- Jede Nacht zaehlt in mehreren Gruppen ("scope"): fuer alle ('*'), fuer ihre Klasse ('c:<Klasse>'), und wenn sie die Nachtart
   -- kennt, fuer die Nachtart ('n:<Nachtart>'), fuer die Nachtart im Grad ('g:<Nachtart>:<Grad>') und fuer ihre Klasse in beiden
@@ -246,6 +257,26 @@ begin
   into result;
 
   return result;
+end;
+$$;
+
+-- Nur `stats_overview` (Besitzer der Funktion) ruft sie auf; von aussen ist sie nicht erreichbar.
+revoke all on function public.stats_counters(boolean) from public, anon, authenticated;
+
+-- Die Schnittstelle fuer die globale Seite und das Spiel: prueft den Schluessel und gibt beide Haelften heraus.
+create or replace function public.stats_overview(token text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if token is null or token <> (select value from public.stats_config where key = 'token') then
+    raise exception 'Falscher Schluessel' using errcode = '42501';
+  end if;
+
+  return public.stats_counters(false) || jsonb_build_object('expert', public.stats_counters(true));
 end;
 $$;
 

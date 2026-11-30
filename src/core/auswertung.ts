@@ -3,6 +3,9 @@
  * je Klasse in jeder dieser Gruppen, und hält fest, wer welche Nachtart im höchsten Grad zuerst geschafft hat. Das sind nur Zähler; Anteile und Namen kommen erst in der Anzeige (`ui/statistikView.ts`). Dieser Teil kennt keine Klassen,
  * Nachtarten und Fertigkeiten, sondern nur Kennungen.
  *
+ * Der Expertenmodus (siehe `game/grade.ts`) zählt für sich: Seine Nächte haben einen eigenen Gradzähler und andere Gegner, ein Grad 2 als Experte ist nicht der
+ * Grad 2 der Nachtart. Darum rechnet `evaluate` einen Modus je Aufruf, und `Auswertungen` hält beide nebeneinander; die Anzeige schaltet zwischen ihnen um.
+ *
  * Die Zähler sind so gewählt, dass man sie addieren kann (zwei Auswertungen ergeben zusammen die Auswertung der beiden Protokolle).
  * Eine Sammelstelle für alle Spieler kann darum Zähler liefern, ohne jede einzelne Nacht herzugeben.
  */
@@ -58,12 +61,27 @@ export interface Auswertung {
   highestGrade: Record<string, GradeRecord>;
 }
 
+/** Beide Modi nebeneinander: Grundmodus und Expertenmodus, jeweils als vollständige `Auswertung`. */
+export interface Auswertungen {
+  normal: Auswertung;
+  expert: Auswertung;
+  /**
+   * Kennt die Quelle den Expertenmodus? Das Spiel rechnet ihn immer mit; eine Sammelstelle, deren SQL-Skript noch nicht erneuert wurde, liefert ihn nicht (dann sind alle
+   * Zähler des Expertenmodus leer, und die Anzeige sagt es, statt „keine Nacht“ zu behaupten).
+   */
+  expertKnown: boolean;
+}
+
 export function emptyTally(): Tally {
   return { nights: 0, wins: 0, falls: 0, aborts: 0, seconds: 0, levels: {}, upgrades: {}, segen: {}, skills: {} };
 }
 
 export function emptyAuswertung(): Auswertung {
   return { total: emptyTally(), byClass: {}, byNight: {}, byNightGrade: {}, byClassNight: {}, byClassNightGrade: {}, highestGrade: {} };
+}
+
+export function emptyAuswertungen(): Auswertungen {
+  return { normal: emptyAuswertung(), expert: emptyAuswertung(), expertKnown: true };
 }
 
 /** Der Eintrag zu `key`; er wird angelegt, wenn er fehlt. */
@@ -93,14 +111,13 @@ export function tallyRun(tally: Tally, run: RunRecord): void {
 
 /**
  * Rechnet die Nächte eines Protokolls aus: insgesamt, je Klasse, je Nachtart, je Nachtart und Grad, und die Klasse noch einmal in
- * Nachtart und Nachtart und Grad. Dazu kommt der höchste geschaffte Grad je Nachtart.
+ * Nachtart und Nachtart und Grad. Dazu kommt der höchste geschaffte Grad je Nachtart. Es zählen nur die Nächte des einen Modus:
+ * die des Grundmodus, oder mit `expert` die des Expertenmodus (siehe `evaluateAll` für beide).
  */
-export function evaluate(runs: readonly RunRecord[]): Auswertung {
+export function evaluate(runs: readonly RunRecord[], expert = false): Auswertung {
   const result = emptyAuswertung();
   for (const run of runs) {
-    // Nächte im Expertenmodus (seit Statistik-Fassung 3) zählen hier noch nicht mit: Mit eigenem Grad und anderen Gegnern würden sie die Zähler der
-    // Nachtarten verfälschen. Im Protokoll bleiben sie; eine eigene Auswertung dafür ist ein späterer Schritt.
-    if (run.expert) continue;
+    if (run.expert !== expert) continue;
     tallyRun(result.total, run);
     tallyRun(slot(result.byClass, run.classId, emptyTally), run);
     // Eine Nacht ohne bekannte Nachtart zählt nur insgesamt und bei ihrer Klasse.
@@ -122,6 +139,11 @@ function noteWin(highest: Record<string, GradeRecord>, run: RunRecord): void {
   if (!known || run.grade > known.grade || (run.grade === known.grade && run.at < known.at)) {
     highest[run.night] = { grade: run.grade, classId: run.classId, at: run.at };
   }
+}
+
+/** Rechnet das Protokoll für beide Modi aus. */
+export function evaluateAll(runs: readonly RunRecord[]): Auswertungen {
+  return { normal: evaluate(runs), expert: evaluate(runs, true), expertKnown: true };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -207,4 +229,13 @@ export function parseAuswertung(raw: unknown): Auswertung {
   result.byClassNightGrade = parseNested(raw.byClassNightGrade, (nights) => parseNested(nights, parseGrades));
   result.highestGrade = parseHighest(raw.highestGrade);
   return result;
+}
+
+/**
+ * Liest die Antwort der Sammelstelle für beide Modi: Die Zähler des Grundmodus stehen auf der obersten Ebene (so wie vor dem Expertenmodus), die des
+ * Expertenmodus unter `expert`. Fehlt `expert`, kennt die Sammelstelle den Expertenmodus noch nicht (`expertKnown` ist dann falsch).
+ */
+export function parseAuswertungen(raw: unknown): Auswertungen {
+  const expert = isRecord(raw) ? raw.expert : undefined;
+  return { normal: parseAuswertung(raw), expert: parseAuswertung(expert), expertKnown: isRecord(expert) };
 }

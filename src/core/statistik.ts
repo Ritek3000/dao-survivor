@@ -48,7 +48,8 @@ export interface RunRecord {
   grade: number;
   /**
    * Seit Fassung 3: Lief die Nacht im Expertenmodus (siehe `game/grade.ts`)? Sein Grad zählt für sich, ein Grad 2 als Experte ist nicht der Grad 2 der Nachtart.
-   * Die Auswertung (`auswertung.ts`) und die Sammelstelle nehmen solche Nächte noch nicht auf; im Protokoll bleiben sie. Ältere Nächte waren keine Expertennächte.
+   * Die Auswertung (`auswertung.ts`) rechnet sie getrennt von den Nächten des Grundmodus; die Sammelstelle bekommt das Feld nur bei Expertennächten (`sendRun`).
+   * Ältere Nächte waren keine Expertennächte.
    */
   expert: boolean;
   outcome: RunOutcome;
