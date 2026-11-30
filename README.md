@@ -161,6 +161,7 @@ Wichtige Teile von `src/game/`:
 | `effects.ts`, `strips.ts`, `particles.ts`, `props.ts` | Wie die Angriffe aussehen                        |
 | `enemies.ts`, `boss.ts`, `threats.ts` | Horde, Verschlinger und die Zauber und Warnflächen der Gegner    |
 | `bossfolge.ts`                 | Die Folge der Bosse: Reihenfolge nach dem Seed, Zeitpunkt und Leben je Platz (siehe [Die Bossfolge](#die-bossfolge)) |
+| `auren.ts`                     | Die Auren der Bosse: ein fester Satz von Faktoren für Tempo, Leben, erlittenen und angerichteten Schaden der Gegner (siehe [Die Auren der Bosse](#die-auren-der-bosse)) |
 | `stachelboss.ts`, `quills.ts`  | Der Stachelträger (siehe [Der Stachelträger](#der-stachelträger)) und seine Stacheln |
 | `kraehenkoenig.ts`, `kraehen.ts` | Der Krähenkönig (siehe [Der Krähenkönig](#der-krähenkönig)) und sein Krähenschwarm |
 | `finsterlaeufer.ts`            | Der Finsterläufer (siehe [Der Finsterläufer](#der-finsterläufer)): ein Tausendfüßler aus einer Kette von Knochen |
@@ -304,6 +305,7 @@ verdeckt den oberen Rand, darum steht er so nah. Wie der Verschlinger ist er fü
 | **Stachelwurf** (Standardangriff) | Er greift mit einer Hand in den Rücken (die Hände wechseln sich ab, die Hand hält den Stachel sichtbar) und wirft ihn auf die Stelle, an der die Figur beim Loslassen steht. Wer sich seitlich bewegt, weicht aus. | alle 0,9 s, 4 Schaden, 12 m/s, trifft innerhalb von 0,6 m um die Mitte der Figur |
 | **Stachelsalve** | Er schüttelt den Rücken. Zehn Stacheln fliegen gestaffelt im hohen Bogen auf eine vorher angekündigte Fläche von 12 m Durchmesser (orangefarbener Rand, ein Ring zieht sich zusammen), die dort liegt, wo die Figur beim Beginn stand. Wen ein Stachel trifft, der ist bewegungsunfähig (Laufen nicht, Kämpfen wohl) und danach kurz gefeit. | alle 5 s, je Stachel 4 Schaden in 1,7 m um den Einschlag, 1,6 s festgesetzt, danach 1,5 s gefeit; die Stacheln stecken noch 1,4 s im Boden; der letzte schlägt rund 2,7 s nach dem Beginn ein |
 | **Aura** | Alle 6 s umgibt ihn 3 s lang eine Aura von 5 m Durchmesser (türkiser, laufender Ring am Boden; die erste steht 3 s nach seinem Erscheinen). Solange sie steht, erleidet er von außerhalb nur ein Viertel des Schadens (75 % weniger). Steht die Spielfigur in der Aura, richtet sie vollen Schaden an. | `aura: { first: 3, interval: 6, duration: 3, radius: 2.5, outside: 0.25 }` |
+| **Kampfrausch** (zweite Aura, wirkt auf die ganze Karte) | Von seinem Erscheinen an richtet **jeder andere Gegner der Karte** ein Viertel mehr Schaden an und schimmert magentafarben, **solange der Stachelträger lebt**; er selbst schlägt nicht härter zu. Siehe [Die Auren der Bosse](#die-auren-der-bosse). Die Schutz-Aura darüber bleibt, wie sie ist. | `rausch: { dealt: 1.25, radius: 25, color: 0xe04aa0 }` |
 | **Rage** | Unter 30 % seines Lebens schlägt er schneller zu: Tempo der Angriffe ×1,25 (Animation und Takt) und die Salve kommt nach 3,75 s statt 5 s. Er pulsiert dabei rötlich. | `rage: { below: 0.3, speed: 1.25, cooldown: 0.75, pulse: 0.9 }` |
 
 Alle Zahlen sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht; Name, Ablauf und Belohnung sind erfunden). Drei Auslegungen des Auftrags: Die Rage „steigert die Abklingzeit um 25 %“ wird als *kürzere* Wartezeit
@@ -341,10 +343,10 @@ Die Wartezeit der Welle zählt vom Beginn des Angriffs, nicht von seinem Ende. D
 - „0,9 Geschwindigkeit“ beim Krallenhieb ist als ein Hieb alle 0,9 Sekunden gelesen (so bestätigt). Die Animation läuft dazu auf den Abschnitt von 0,45 s bis 1,65 s gerafft, die Kralle ist nach rund 0,47 s vorn.
 - Leben, Beute, Reichweite des Hiebs, Maße der Bahn und Tempo der Krähen, Tempo des Bosses (3 m/s, wie der Stachelträger) und die Zeit bis zum ersten Angriff sind geschätzt.
 - Die Welle zielt auf die Figur beim Beginn der Ankündigung; die Bahn bleibt dann stehen, damit die Figur ausweichen kann (wie die Fläche der Stachelsalve). Der Schwarm ist ein einziger Treffer je Welle, sonst würde jede Krähe einzeln zählen.
-- Der Ruf war zuerst ein Angriff (alle 8 s, 25 m Umkreis, 5 s lang). Auf Wunsch ist er jetzt eine Aura: kartenweit, solange der König lebt. Sie wirkt auch auf den Verschlinger und den Stachelträger (sie gehen doppelt so schnell, `Enemies.rush`), nicht aber auf den König selbst. Die Meldung „Der Krähenruf: Die Horde rast“ erscheint beim Ruf; der Ring von 25 m (`ruf.radius`) ist nur das Bild. Die Aura beginnt mit dem Ruf, 0,72 s nach seinem Auftritt, und endet mit seinem Fall.
+- Der Ruf war zuerst ein Angriff (alle 8 s, 25 m Umkreis, 5 s lang). Auf Wunsch ist er jetzt eine Aura: kartenweit, solange der König lebt. Sie wirkt auch auf die anderen Bosse (sie gehen doppelt so schnell, `Auren`, `tempo`), nicht aber auf den König selbst. Die Meldung „Der Krähenruf: Die Horde rast“ erscheint beim Ruf; der Ring von 25 m (`ruf.radius`) ist nur das Bild. Die Aura beginnt mit dem Ruf, 0,72 s nach seinem Auftritt, und endet mit seinem Fall.
 - Die Töne sind vorerst vorhandene Dateien unter neuen Ereignisnamen (`kraehenkoenig.erscheint`, `.klaue`, `.welle`, `.ruf`, `.faellt`; sie lassen sich in `audio.json` austauschen).
 
-**Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Aura ist ein einziger Faktor (`Enemies.rush`), den der König in jedem Bild setzt; im Kampf entsteht nichts Neues.
+**Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Aura ist ein einziger Faktor (`Auren`, `tempo`), den der König in jedem Bild setzt; im Kampf entsteht nichts Neues.
 Der Messlauf weicht der angekündigten Bahn aus, erreicht Minute 8 mit seiner Automatik-Figur aber derzeit nicht (in der Probe vor diesem Stand fiel sie nach 281, 395 und 404 s, noch bevor irgendein Boss kam); die Werte des Königs sind darum ungeprüfte Startwerte. Er trägt die Felder `kraehenkoenig`, `kraehenkoenigFall`, `kraehenkoenigSchaden`, `kraehenkoenigHiebe` und `kraehenkoenigWellen` ins Ergebnis ein.
 
 ## Die Bossfolge
@@ -366,6 +368,28 @@ wächst weiter mit dem Grad der Nacht. Die bisherigen Zeitpunkte (`from` an den 
 Wo das Spiel vom Platz abhängt, liest es `Game.bossPlan` (die Pläne) und `Game.bossSequence` (die Folge): Die Bosse bekommen beim `reset` ihren Plan, der Text bei Sonnenaufgang und die Lebensleiste nehmen die Folge. Jeder Boss lässt beim Sturz
 einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); die Musik für den Boss läuft, solange einer lebt. **Die Kiste** (drei Gegenstände, siehe [Gegenstände](#gegenstände)) lässt immer der vierte Boss der Folge fallen, gleich welche Bossart dort steht (`Game.chestFalls`); die anderen drei Bosse lassen keine Kiste fallen.
 
+### Die Auren der Bosse
+
+Jeder der vier Bosse hat eine **Aura**: Von seinem Erscheinen an (beim Krähenkönig mit seinem Ruf) betrifft sie **jeden anderen Gegner der ganzen Karte**, auch die später entstehenden und die anderen Bosse, **solange er lebt**.
+Mit seinem Fall ist sie vorbei, und eine Meldung sagt es. Der Boss selbst bleibt von seiner eigenen Aura ausgenommen. Die vier Auren liegen in einem festen Satz von Faktoren (`Auren` in `src/game/auren.ts`); jeder Boss setzt seine in jedem Bild neu,
+mit sich als Träger, solange er lebt. Im Kampf entsteht nichts Neues.
+
+| Boss | Aura (Zahlen in `config.ts`) | Wirkung | Wo sie wirkt |
+| ---- | ---------------------------- | ------- | ------------ |
+| Krähenkönig | **Krähenruf** (`kraehenkoenig.ruf.speed: 2`), rötlich | doppeltes Tempo | `Enemies.update` (und das Gehen der anderen Bosse) |
+| Verschlinger | **Hunger** (`boss.hunger.life: 1.5`), grünlich | 50 % mehr Leben | `Enemies.syncLife`: `hp` und `maxHp` der Lebenden werden mit dem Beginn der Aura um den Faktor umgerechnet (wer zur Hälfte erschlagen ist, bleibt es), wer später entsteht, bekommt ihn gleich mit, und mit dem Fall des Verschlingers wird zurückgerechnet |
+| Finsterläufer | **Panzer** (`finsterlaeufer.panzer.taken: 0.75`), bronzefarben | 25 % weniger erlittener Schaden | `Enemies.damage`: jeder Treffer und jeder Schaden über Zeit (Blutung, Brennen) |
+| Stachelträger | **Kampfrausch** (`stachelboss.rausch.dealt: 1.25`), magentafarben | 25 % mehr Schaden der Gegner | `Player.hurt`: jeder Treffer eines Gegners (Berührung, Hieb, Zauber, Geschosse, Angriffe der Bosse); nicht die Verstaubung durch die Finsternis |
+
+Die Horde schimmert in der Farbe der Aura, die auf sie wirkt (mehrere Auren überlagern sich), und beim Erscheinen läuft ein Ring in dieser Farbe über den Boden; er und die Farbe sind nur das Bild (`radius` und `color` im Eintrag der Aura). Die Meldung steht beim
+Erscheinen („Der Verschlinger kommt · Die Horde hat 50 % mehr Leben“) und beim Fall („… fällt · Die Horde hat wieder ihr altes Leben“); sie ist aus den Zahlen in `config.ts` gebaut. Die Auren der Bosse, die gleichzeitig leben, gelten alle zugleich: Wer zwei oder drei
+Bosse nebeneinander am Leben lässt, spielt gegen eine zähere, härter schlagende und besser gepanzerte, schnellere Horde; ein Boss, der schnell fällt, nimmt seine Aura mit.
+
+**Auslegung des Auftrags, Vorschläge.** Vorgegeben waren die vier Wirkungen (schneller, 50 % mehr Leben, 25 % weniger erlittener Schaden, 25 % mehr angerichteter Schaden). Gelesen habe ich sie so: kartenweit und so lange, wie der Boss lebt, wie beim Krähenruf;
+bereits vorhandene Gegner bekommen das Mehrleben ebenfalls; der Träger bekommt seine Aura nicht selbst; die anderen Bosse zählen als „Gegner“ und bekommen die Auren der Übrigen (ein Verschlinger, der noch lebt, wenn der Finsterläufer kommt, hat dann 50 % mehr Leben als sein Platz in
+der Bossfolge ihm gibt). Name und Farbe der drei neuen Auren sind erfunden; die Lore kennt sie nicht. Der **Stachelträger** hatte schon eine Aura, die nur ihn zeitweise schützt (siehe [Der Stachelträger](#der-stachelträger)); sie bleibt, der Kampfrausch kommt als zweite dazu.
+Der Messlauf kennt die Auren nicht eigens; sie wirken in ihm wie im Spiel, sobald die Automatik-Figur einen Boss erreicht.
+
 ## Der Finsterläufer
 
 Ein Tausendfüßler von **2 m Höhe und 15 m Länge**, der die Figur umkreist, mit einem Rumpf aus einer langen Kette von Gliedern; sein Name steht nicht in der Lore (das Wiki kennt dieses Wesen nicht), Name, Ablauf und Belohnung sind
@@ -379,6 +403,7 @@ Er geht auf die Figur zu und kreist sie dann in 6,5 m Abstand ein (`jagd.ring`);
 | **Gifthauch** | Er richtet den Kopf auf; der Boden zeigt einen grünen Kegel, der der Figur langsam folgt. Kurz darauf atmet er Gift aus: Wer im Kegel steht, erleidet in kurzen Abständen Schaden (ein Giftschwaden steigt aus dem Kegel). Er hauchte, wenn die Figur nahe ist und nicht hinter ihm steht (er dreht sich beim Ausholen rasch zu ihr). | `gift`: 6 Schaden alle 0,3 s, 1,6 s lang nach 0,9 s Ankündigung, 10 m weit, Öffnung 0,95 rad, Ruhe 7 s |
 | **Peitschender Schwanz** | Das Ende des Rumpfes (die letzten 6 m) rollt sich aus, der Boden kündigt eine Fläche an, dann schlägt der Schwanz in einem weiten Bogen durch (die Spitze eilt dem Rest nach). Getroffen wird, wer im Augenblick des Schlags in der Fläche steht. | `schwanz`: 26 Schaden, Bogen 2,6 rad, 7 m weit, 1 s Ankündigung, 0,3 s Schlag, Ruhe 6,5 s |
 | **Untergraben** | Er taucht in den Boden (der Rumpf folgt dem Kopf in dasselbe Loch); ein Erdhügel läuft zur Figur und bleibt stehen, sobald er nahe genug ist oder lange genug gelaufen ist. Der Boden kündigt dort eine Fläche an, dann bricht er daraus hervor, der Kopf fliegt ein Stück in die Höhe, der Rumpf folgt aus demselben Loch. Wer in der Fläche steht, erleidet Schaden. Unter der Erde lässt er sich nicht treffen (er ist dann im Spiel als Ziel entfernt). Er gräbt, wenn die Figur weiter weg ist als 5 m (`minDistance`). | `graben`: 32 Schaden, Fläche 3,4 m Radius, 1,1 s Ankündigung, Hügel 12 m/s für höchstens 3,2 s, Ruhe 14 s |
+| **Panzer** (Aura, wirkt auf die ganze Karte) | Von seinem Erscheinen an erleidet **jeder andere Gegner der Karte** ein Viertel weniger Schaden und schimmert bronzefarben, **solange der Finsterläufer lebt**; er selbst ist nicht gepanzert. Siehe [Die Auren der Bosse](#die-auren-der-bosse). | `panzer: { taken: 0.75, radius: 25, color: 0xc9a85a }` |
 
 Frühestens greift er nach dem Erscheinen mit dem Gift an (nach 3 s), mit dem Schwanz (nach 5 s) und mit dem Untergraben (nach 8 s, `first`); zwischen zwei Angriffen liegen mindestens 0,9 s (`pause`).
 

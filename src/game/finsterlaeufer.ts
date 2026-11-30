@@ -305,8 +305,10 @@ export class Finsterlaeufer {
   }
 
   update(dt: number, time: number, player: Player, enemies: Enemies, threats: Threats, world: World): void {
-    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies);
+    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies, threats);
     const enemy = this.enemy;
+    // Seine Aura, der Panzer: Solange er lebt, erleiden alle anderen weniger Schaden. Fällt er (`enemy` ist dann leer), ist es vorbei.
+    enemies.auren.set('ruestung', enemy, SPEC.panzer.taken);
     if (enemy) {
       // Ihn hält nichts fest, und ein Stoß rückt nur den Trefferpunkt: Er verlangsamt sich bis `SPEC.jagd.slowFloor` und sonst nicht.
       clearStatus(enemy.status, 'hold');
@@ -370,7 +372,7 @@ export class Finsterlaeufer {
 
   // --- Erscheinen und Maße -----------------------------------------------------------------------------------------------
 
-  private appear(player: Player, enemies: Enemies): void {
+  private appear(player: Player, enemies: Enemies, threats: Threats): void {
     this.appeared = true;
     // Er kommt vom Rand des Sichtfelds, möglichst von innerhalb der Steinmale; der Rumpf liegt gestreckt hinter ihm.
     const distance = CONFIG.enemies.spawnRing.max;
@@ -395,6 +397,8 @@ export class Finsterlaeufer {
     this.group.visible = true;
     this.event = 'erschienen';
     audio.play('finsterlaeufer.erscheint', x, z);
+    // Mit dem Erscheinen beginnt seine Aura; der Ring ist nur ihr Bild.
+    threats.aura(x, z, SPEC.panzer.radius, SPEC.panzer.color);
   }
 
   /** Stellt Kopf und Spur neu auf: Der Rumpf liegt gerade hinter dem Kopf, entgegen seiner Blickrichtung. */
@@ -490,7 +494,7 @@ export class Finsterlaeufer {
           this.layOut(player.position.x - dx * back, player.position.z - dz * back, toPlayer);
           break;
         }
-        moved = this.hunt(dt, enemy, distance, toPlayer, enemies.rush, world);
+        moved = this.hunt(dt, enemy, distance, toPlayer, enemies.auren.factor('tempo', enemy), world);
         this.decide(player, threats, distance, toPlayer);
         this.advanceWhip(dt, enemy, player, threats);
         break;

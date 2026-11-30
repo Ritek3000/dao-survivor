@@ -24,6 +24,7 @@ import { LagerView } from '../ui/lagerView';
 import { Menus, type MenuCommand } from '../ui/menus';
 import { Arsenal, type CombatTraits } from './arsenal';
 import { Ausruestung } from './ausruestung';
+import { Auren } from './auren';
 import { Boerse } from './boerse';
 import { Beute, type LootSettlement } from './beute';
 import { Boss } from './boss';
@@ -62,6 +63,17 @@ const SEAR_SECONDS = 0.5;
 const SEGEN_SUBTITLE = 'Eine Höhere Macht antwortet. Wähle einen Segen';
 /** Sekunden zwischen dem Sturz eines Bosses und der Wahl des Segens. */
 const BOSS_SEGEN_SECONDS = 3;
+/** Ein Anteil als Prozentangabe für die Meldungen: 0,25 wird zu „25 %“. */
+const percent = (share: number): string => `${Math.round(share * 100)} %`;
+/**
+ * Die Meldungen der Auren, aus den Zahlen der Bosse in `config.ts` gebaut: `begin` kommt zusammen mit „kommt“, wenn der Boss erscheint (die Aura beginnt
+ * mit ihm), `end` mit seinem Fall. Der Krähenkönig meldet seinen Ruf selbst, denn seine Aura beginnt erst mit dem Ruf.
+ */
+const AURA_TEXT = {
+  verschlinger: { begin: `Die Horde hat ${percent(CONFIG.boss.hunger.life - 1)} mehr Leben`, end: 'Die Horde hat wieder ihr altes Leben' },
+  stachelboss: { begin: `Die Horde schlägt ${percent(CONFIG.stachelboss.rausch.dealt - 1)} härter zu`, end: 'Die Horde schlägt wieder schwächer zu' },
+  finsterlaeufer: { begin: `Die Horde erleidet ${percent(1 - CONFIG.finsterlaeufer.panzer.taken)} weniger Schaden`, end: 'Der Panzer der Horde fällt ab' },
+};
 
 /**
  * 'loading' = Modelle werden geladen, 'title' = Startbildschirm, 'select' = Klassenwahl vor der Nacht, 'start' = Wahl des Startangriffs, 'night' = Wahl der Nachtart,
@@ -113,7 +125,9 @@ export class Game {
   private readonly zones: Zones;
   /** Meldet Treffer, Tode und Verletzte mit Urheber; die Fertigkeiten hören zu (siehe `events.ts`). */
   private readonly events = new CombatEvents();
-  private readonly enemies = new Enemies(this.events);
+  /** Die Auren der Bosse: Die Horde und die Figur lesen sie, die Bosse setzen sie (siehe `auren.ts`). */
+  private readonly auren = new Auren();
+  private readonly enemies = new Enemies(this.events, this.auren);
   private readonly pickups = new Pickups();
   private readonly coins = new Coins();
   /** Geldbörse und Ränge der Klassen; bleiben über die Nächte hinweg bestehen und werden gespeichert. */
@@ -243,7 +257,7 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = CONFIG.torch.shadows;
 
-    this.player = new Player(this.progression.stats, this.events);
+    this.player = new Player(this.progression.stats, this.events, this.auren);
     this.zones = new Zones(this.world.islandSites);
     this.fields = new Fields(this.enemies, this.player, this.progression);
     this.arsenal = new Arsenal(this.progression.stats, this.random, this.enemies, this.zones, this.player, {
@@ -490,16 +504,16 @@ export class Game {
   /** Was die Bosse und der Sog gerade getan haben, als kurze Meldung im Bild. */
   private reportBoss(): void {
     const event = this.boss.consumeEvent();
-    if (event === 'erschienen') this.hud.announce(`${CONFIG.boss.name} kommt`);
+    if (event === 'erschienen') this.hud.announce(`${CONFIG.boss.name} kommt · ${AURA_TEXT.verschlinger.begin}`);
     else if (event === 'verschlingen') this.hud.announce('Das Verschlingen');
     const stachel = this.stachelboss.consumeEvent();
-    if (stachel === 'erschienen') this.hud.announce(`${CONFIG.stachelboss.name} kommt`);
+    if (stachel === 'erschienen') this.hud.announce(`${CONFIG.stachelboss.name} kommt · ${AURA_TEXT.stachelboss.begin}`);
     else if (stachel === 'rage') this.hud.announce(`${CONFIG.stachelboss.name} gerät in Rage`);
     const kraehen = this.kraehenkoenig.consumeEvent();
     if (kraehen === 'erschienen') this.hud.announce(`${CONFIG.kraehenkoenig.name} kommt`);
     else if (kraehen === 'ruf') this.hud.announce('Der Krähenruf: Die Horde rast');
     const laeufer = this.finsterlaeufer.consumeEvent();
-    if (laeufer === 'erschienen') this.hud.announce(`${CONFIG.finsterlaeufer.name} kommt`);
+    if (laeufer === 'erschienen') this.hud.announce(`${CONFIG.finsterlaeufer.name} kommt · ${AURA_TEXT.finsterlaeufer.begin}`);
     else if (laeufer === 'graben') this.hud.announce(`${CONFIG.finsterlaeufer.name} gräbt sich ein`);
     if (this.threats.quenched > 0) {
       this.threats.quenched = 0;
@@ -591,7 +605,7 @@ export class Game {
       const chest = this.chestFalls('verschlinger', enemy.x, enemy.z);
       // Erst stürzt er, dann antwortet die Höhere Macht.
       this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-      this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
+      this.hud.announce(`${name} fällt · ${AURA_TEXT.verschlinger.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
     },
     cast: (enemy, x, z) => {
       const cast = enemy.type.cast;
@@ -634,7 +648,7 @@ export class Game {
     this.stachelboss.fall(this.time);
     const chest = this.chestFalls('stachelboss', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
+    this.hud.announce(`${name} fällt · ${AURA_TEXT.stachelboss.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /**
@@ -681,7 +695,7 @@ export class Game {
     this.finsterlaeufer.fall(this.threats, this.time);
     const chest = this.chestFalls('finsterlaeufer', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
+    this.hud.announce(`${name} fällt · ${AURA_TEXT.finsterlaeufer.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /** Legt einen gefallenen Gegenstand hin; ist kein Platz am Boden, geht er gleich in den Beutel. */

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { audio } from '../audio';
 import { CONFIG } from '../config';
 import type { MoveVector } from '../core/input';
+import type { Auren } from './auren';
 import type { ClassDef, SwingDef } from './classes';
 import { swallowedByFinsternis } from './darkness';
 import type { Enemy } from './enemies';
@@ -119,6 +120,7 @@ export class Player {
   constructor(
     private readonly stats: Stats,
     private readonly events: CombatEvents,
+    private readonly auren: Auren,
   ) {
     this.bodyMaterial = swallowedByFinsternis(new THREE.MeshStandardMaterial({ color: 0x6f757d, roughness: 0.7 }));
     this.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 1, 6, 14), this.bodyMaterial);
@@ -535,6 +537,7 @@ export class Player {
    * `announced`: ein Angriff, der sich angekündigt hat und dem man ausweichen konnte.
    * `attacker`: der Gegner, der trifft; er erfährt `CombatEvents.hurt` (null bei Dingen ohne Gegner).
    * `ranged`: ein Fernangriff (der Schwarze Sog); dafür gilt zusätzlich `Stats.rangedTaken`.
+   * Die Aura des Stachelträgers (`Auren`, `staerke`) steigert jeden Treffer eines Gegners, nur seinen eigenen nicht; darum gehört zu jedem Treffer ein `attacker`.
    */
   hurt(amount: number, verstaubt = false, announced = false, attacker: Enemy | null = null, ranged = false): void {
     // Die Schonfrist schützt vor dem Gedränge der Horde. Was sich am Boden angekündigt hat,
@@ -548,7 +551,8 @@ export class Player {
       return;
     }
     // Rüstung kann einen Treffer nicht aufheben: Mindestens ein Viertel (und 1 Schaden) kommt immer durch.
-    const incoming = amount * this.takenFactor * this.stats.taken * (ranged ? this.stats.rangedTaken : 1);
+    const might = attacker ? this.auren.factor('staerke', attacker) : 1;
+    const incoming = amount * might * this.takenFactor * this.stats.taken * (ranged ? this.stats.rangedTaken : 1);
     const taken = Math.max(1, incoming * CONFIG.player.minDamageShare, incoming - this.stats.armor);
     this.hp -= taken;
     if (verstaubt) {

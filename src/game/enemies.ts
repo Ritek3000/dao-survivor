@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG, type EnemyStrike, type EnemyType } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { SpatialGrid } from '../core/spatialGrid';
+import type { Auren } from './auren';
 import { swallowedByFinsternis } from './darkness';
 import type { CombatEvents, Source } from './events';
 import type { HordeClip, HordeModel } from './models';
@@ -50,7 +51,7 @@ export interface Enemy {
   maxHp: number;
   /** Bis zu dieser Spielzeit erleidet er mehr Schaden aus Nahkampfangriffen des Kämpfers (Donner der Alten Ordnung); sonst 0. */
   thunderUntil: number;
-  /** Faktor auf jeden Schaden, den er erleidet; 1 für alle, nur die Aura des Stachelträgers senkt ihn (stachelboss.ts). */
+  /** Faktor auf jeden Schaden, den er erleidet; 1 für alle, nur die Schutzaura des Stachelträgers senkt ihn (stachelboss.ts). Die Rüstung der Aura des Finsterläufers kommt dazu (`Auren`). */
   guard: number;
 }
 
@@ -103,6 +104,13 @@ const HELD = new THREE.Color(0x8d99a8);
 const CASTING = new THREE.Color(0x9fb4ff);
 /** Solange die Aura des Krähenrufs wirkt, glüht die Horde rötlich: Sie ist jetzt doppelt so schnell. */
 const HASTED = new THREE.Color(0xff6a42);
+/** Die Auren der anderen Bosse färben die Horde in der Farbe, in der auch ihr Ring am Boden aufleuchtet (`config.ts`): mehr Leben grün, Rüstung bronzen, mehr Schaden magenta. */
+const FED = new THREE.Color(CONFIG.boss.hunger.color);
+const ARMORED = new THREE.Color(CONFIG.finsterlaeufer.panzer.color);
+const FURIOUS = new THREE.Color(CONFIG.stachelboss.rausch.color);
+/** Wie stark eine Aura die Farbe eines Gegners überlagert (0 bis 1); der Krähenruf kräftiger, weil Tempo sonst nur an der Bewegung zu sehen ist. */
+const HASTED_SHARE = 0.45;
+const AURA_SHARE = 0.35;
 /** So lange zerfällt ein erschlagener Gegner zu Staub. */
 const FADE_SECONDS = 0.5;
 /**
@@ -139,10 +147,10 @@ export class Enemies {
   /** Was die Nachtart an den Gegnern ändert (siehe `nights.ts`); 1 heißt: nichts. */
   private speedFactor = 1;
   /**
-   * Faktor auf das Tempo der ganzen Horde und der anderen Bosse: 1, solange der Krähenkönig nicht ruft; mit der Aura seines Rufs
-   * `CONFIG.kraehenkoenig.ruf.speed`, bis er fällt. Setzt ihn `Kraehenkoenig.update` in jedem Bild; die Bosse rechnen ihn in ihr Gehen ein.
+   * Das Leben, das die Aura des Verschlingers (`Auren`, `leben`) schon in `hp` und `maxHp` der Lebenden eingerechnet hat; 1, solange sie nicht wirkt.
+   * Weicht der Faktor der Aura davon ab, rechnet `syncLife` die Lebenden um; wer neu entsteht, bekommt ihn gleich mit.
    */
-  rush = 1;
+  private lifeBaked = 1;
   private hpFactor = 1;
   private rateFactor = 1;
   private appearFrom: Readonly<Record<string, number>> = {};
@@ -155,7 +163,14 @@ export class Enemies {
   private readonly lures: Lure[] = [];
   private lureCount = 0;
 
-  constructor(private readonly events: CombatEvents) {
+  /**
+   * `auren` sind die Auren der Bosse: Sie wirken auf das Tempo, das Leben und den erlittenen Schaden der Gegner, die Bosse setzen sie in jedem Bild
+   * (siehe `auren.ts`). Die Figur liest dieselben Auren für den Schaden, den die Gegner anrichten.
+   */
+  constructor(
+    private readonly events: CombatEvents,
+    readonly auren: Auren,
+  ) {
     // Platzhalter-Kapseln, solange (oder falls) kein GLB-Modell geladen ist.
     const geometry = new THREE.CapsuleGeometry(0.4, 0.9, 6, 12);
     geometry.translate(0, 0.85, 0);
@@ -226,7 +241,8 @@ export class Enemies {
     this.kills = 0;
     this.spawnBudget = 0;
     this.speedFactor = rules.enemySpeed ?? 1;
-    this.rush = 1;
+    this.auren.reset();
+    this.lifeBaked = 1;
     this.hpFactor = rules.enemyHp ?? 1;
     this.rateFactor = rules.spawnRate ?? 1;
     this.appearFrom = rules.appearFrom ?? {};
@@ -260,6 +276,7 @@ export class Enemies {
       if (last && last !== enemy) this.fading[i] = last;
       this.pool.push(enemy);
     }
+    this.syncLife();
     this.spawn(dt, time, player);
 
     this.grid.clear();
@@ -277,7 +294,7 @@ export class Enemies {
       const status = enemy.status;
       const held = status.hold.time > 0;
       const afraid = status.fear.time > 0;
-      const speed = enemy.type.speed * this.speedFactor * slowFactor(status) * this.rush;
+      const speed = enemy.type.speed * this.speedFactor * slowFactor(status) * this.auren.factor('tempo', enemy);
       const rate = attackRate(status);
       const silenced = status.silence.time > 0;
       if (status.live > 0) {
@@ -474,6 +491,8 @@ export class Enemies {
    */
   damage(enemy: Enemy, amount: number, pushX: number, pushZ: number, source: Source | null = null, dot = false): void {
     if (enemy.guard !== 1) amount *= enemy.guard;
+    // Die Rüstung aus der Aura des Finsterläufers; er selbst trägt sie nicht.
+    amount *= this.auren.factor('ruestung', enemy);
     enemy.hp -= amount;
     if (!dot) {
       enemy.flash = 1;
@@ -554,6 +573,24 @@ export class Enemies {
     return enemy;
   }
 
+  /**
+   * Die Aura des Verschlingers: Solange er lebt, haben alle anderen Gegner mehr Leben, auch die schon da sind. Ändert sich der Faktor (sie beginnt oder
+   * endet), rechnen sich `hp` und `maxHp` der Lebenden um den Quotienten um: Wer zur Hälfte erschlagen ist, bleibt es, und die Hinrichtung der Evolutionen
+   * misst weiter am Anteil. Wer später entsteht, bekommt den Faktor in `fresh` mit, damit er beim Ende der Aura ebenso zurückgerechnet wird.
+   * Den Träger rechnet nichts um: Beim Beginn der Aura steht er unter den Lebenden und bleibt ausgenommen, beim Ende ist er schon gefallen.
+   */
+  private syncLife(): void {
+    const { factor, bearer } = this.auren.of('leben');
+    if (factor === this.lifeBaked) return;
+    const ratio = factor / this.lifeBaked;
+    for (const enemy of this.alive) {
+      if (enemy === bearer) continue;
+      enemy.hp *= ratio;
+      enemy.maxHp *= ratio;
+    }
+    this.lifeBaked = factor;
+  }
+
   private spawn(dt: number, time: number, player: Player): void {
     const { max, baseRate, ratePerMinute, hpDoubleSeconds } = CONFIG.enemies;
     this.spawnBudget += (baseRate + (ratePerMinute * time) / 60) * this.rateFactor * dt;
@@ -596,8 +633,9 @@ export class Enemies {
       guard: 1,
     };
     enemy.type = type;
-    enemy.hp = hp;
-    enemy.maxHp = hp;
+    // Wirkt die Aura des Verschlingers, ist das Leben schon um ihren Faktor größer (siehe `syncLife`).
+    enemy.hp = hp * this.lifeBaked;
+    enemy.maxHp = hp * this.lifeBaked;
     enemy.thunderUntil = 0;
     enemy.guard = 1;
     enemy.pushX = 0;
@@ -718,6 +756,15 @@ export class Enemies {
     return horde.loop.start + enemy.stride * horde.loop.frames;
   }
 
+  /** Überlagert die Farbe, die gerade in `tint` steht, mit den Farben der Auren, die auf den Gegner wirken. */
+  private tintAuras(enemy: Enemy): void {
+    const auren = this.auren;
+    if (auren.factor('tempo', enemy) > 1) tint.lerp(HASTED, HASTED_SHARE);
+    if (auren.factor('leben', enemy) > 1) tint.lerp(FED, AURA_SHARE);
+    if (auren.factor('ruestung', enemy) < 1) tint.lerp(ARMORED, AURA_SHARE);
+    if (auren.factor('staerke', enemy) > 1) tint.lerp(FURIOUS, AURA_SHARE);
+  }
+
   private write(enemy: Enemy): void {
     const horde = this.hordes.get(enemy.type);
     if (!horde) return;
@@ -734,14 +781,14 @@ export class Enemies {
       tint.copy(WHITE);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.6).multiplyScalar(1.6);
-      if (this.rush > 1) tint.lerp(HASTED, 0.45);
+      this.tintAuras(enemy);
       tint.multiplyScalar(1 + FLASH_GAIN * enemy.flash);
     } else {
       pose.scale.setScalar(enemy.type.scale * grow * (1 - enemy.fade));
       tint.set(enemy.type.color);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.7);
-      if (this.rush > 1) tint.lerp(HASTED, 0.45);
+      this.tintAuras(enemy);
       tint.lerp(WHITE, enemy.flash);
     }
     pose.updateMatrix();
