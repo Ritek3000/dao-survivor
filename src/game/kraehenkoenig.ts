@@ -1,15 +1,15 @@
 /**
- * Der Krähenkönig: der Zwischenboss in Minute 8. Er ist ein Nahkämpfer, der die Horde um sich antreibt.
+ * Der Krähenkönig: der Zwischenboss in Minute 8. Er ist ein Nahkämpfer, der die ganze Horde antreibt.
  *
  * Für die Angriffe der Spielfigur ist er ein Gegner wie jeder andere (ein Eintrag in der Horde), aber er bewegt sich nach eigenen Regeln und hat ein
  * eigenes Skelett mit Animationen (Meshy-Rig; „Stehen“ und „Kraehenruf“ legt tools/kraehenkoenig-aufbereiten.py an):
  *   Krallenhieb     der Standardangriff: ein Aufwärtshieb alle 0,9 s, der Boden kündigt die Fläche vor ihm an (`Threats.arc`)
  *   Krähenwelle     ein Schwarm Krähen rast in einer angekündigten Bahn (`Threats.lane`) auf die Figur zu; die Krähen fliegen im Vorrat von `kraehen.ts`
- *   Krähenruf       Alle anderen Gegner im Umkreis von 25 m laufen 5 s lang doppelt so schnell (`Enemy.haste`)
+ *   Krähenruf       eine Aura, kein Angriff: Er ruft einmal beim Erscheinen; von da an laufen alle anderen Gegner der Karte doppelt so schnell, solange er lebt (`Enemies.rush`)
  * Alle Zahlen stehen in `CONFIG.kraehenkoenig`.
  *
- * Er greift in dieser Reihenfolge an: Ruf, wenn er bereit ist; Welle, wenn sie bereit ist und die Figur in Reichweite des Schwarms steht; sonst Hieb,
- * wenn die Figur nah ist; sonst geht er auf sie zu.
+ * Er greift in dieser Reihenfolge an: Welle, wenn sie bereit ist und die Figur in Reichweite des Schwarms steht; sonst Hieb, wenn die Figur nah ist;
+ * sonst geht er auf sie zu.
  */
 import * as THREE from 'three';
 import { audio } from '../audio';
@@ -24,7 +24,7 @@ import { clearStatus, slowFactor } from './status';
 import type { Threats } from './threats';
 import type { World } from './world';
 
-/** 'walk' = geht auf die Spielfigur zu oder steht, 'klaue' = der Hieb läuft, 'welle' = lässt den Schwarm fliegen, 'ruf' = ruft, 'dying' = fällt und zerfällt. */
+/** 'walk' = geht auf die Spielfigur zu oder steht, 'klaue' = der Hieb läuft, 'welle' = lässt den Schwarm fliegen, 'ruf' = ruft (einmal, gleich nach dem Erscheinen), 'dying' = fällt und zerfällt. */
 type Mode = 'walk' | 'klaue' | 'welle' | 'ruf' | 'dying';
 type ClipName = keyof typeof CONFIG.kraehenkoenig.clips;
 export type KraehenkoenigEvent = 'erschienen' | 'ruf';
@@ -36,6 +36,8 @@ const DISSOLVE_SECONDS = 1.8;
 const CROSSFADE = 0.18;
 /** Stärke des Aufglühens beim Ruf (Emission; 0 = keins). */
 const CALL_GLOW = 0.2;
+/** Wie stark er nach dem Ruf weiterglüht, solange die Aura wirkt: Anteil des Höhepunkts beim Ruf. */
+const AURA_GLOW = 0.3;
 
 /**
  * Der Hieb läuft nur über den Abschnitt `clipFrom` bis `clipTo` der Animation, auf `interval` Sekunden gerafft. `KLAUE_PACE` ist das Tempo der
@@ -60,8 +62,7 @@ export class Kraehenkoenig {
   slain = false;
   /** Sekunde der Nacht, in der er erschlagen wurde; für den Messlauf. */
   slainAt = 0;
-  /** Wie oft er in dieser Nacht gerufen und wie oft er getroffen hat (Hieb und Welle); für den Messlauf. */
-  calls = 0;
+  /** Wie oft er in dieser Nacht getroffen hat (Hieb); für den Messlauf. Die Treffer der Welle zählt `kraehen.hits`. */
   clawHits = 0;
   /** Die angekündigte Bahn der Welle, von der Ankündigung bis zum Start des Schwarms; der Messlauf weicht ihr aus. */
   readonly lane = { active: false, x: 0, z: 0, heading: 0 };
@@ -81,16 +82,11 @@ export class Kraehenkoenig {
   private elapsed = 0;
   private heading = 0;
   private welleIn = 0;
-  private rufIn = 0;
   /** Hat der Hieb schon getroffen (oder verfehlt), flog der Schwarm schon los, erscholl der Ruf schon? Je einmal je Angriff. */
   private struck = false;
   private released = false;
   private called = false;
   private event: KraehenkoenigEvent | null = null;
-  /** Der Ort des Rufs, solange `hasten` die Gegner besucht. */
-  private callX = 0;
-  private callZ = 0;
-  private callSelf: Enemy | null = null;
 
   constructor() {
     const height = TYPE.model.height;
@@ -148,7 +144,7 @@ export class Kraehenkoenig {
     this.appeared = false;
     this.slain = false;
     this.slainAt = 0;
-    this.calls = 0;
+    this.called = false;
     this.clawHits = 0;
     this.lane.active = false;
     this.event = null;
@@ -177,12 +173,13 @@ export class Kraehenkoenig {
     if (!this.appeared && time >= SPEC.from) this.appear(player, enemies);
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
+    // Die Aura seines Rufs: Solange er lebt und gerufen hat, rennt die ganze Karte. Fällt er (`enemy` ist dann leer), ist es vorbei.
+    enemies.rush = enemy && this.called ? SPEC.ruf.speed : 1;
     if (enemy) {
       // Ihn hält nichts fest; verlangsamen lässt er sich, aber nur bis `CONFIG.boss.slowFloor`.
       clearStatus(enemy.status, 'hold');
       this.welleIn -= dt;
-      this.rufIn -= dt;
-      this.act(dt, enemy, player, enemies, threats, world);
+      this.act(dt, enemy, player, threats, world);
       this.group.position.set(enemy.x, 0, enemy.z);
       this.group.rotation.y = this.heading;
       enemy.heading = this.heading;
@@ -226,18 +223,16 @@ export class Kraehenkoenig {
     }
     this.enemy = enemies.summon(TYPE, x, z, this.hpFactor);
     this.heading = Math.atan2(player.position.x - x, player.position.z - z);
-    this.mode = 'walk';
-    this.timer = 0;
-    // Die erste Welle kommt kurz nach dem Erscheinen, der erste Ruf etwas später: Die Figur hat Zeit, ihn zu sehen.
+    // Die erste Welle kommt kurz nach dem Erscheinen: Die Figur hat Zeit, ihn zu sehen. Zuerst aber ruft er, und mit dem Ruf beginnt die Aura.
     this.welleIn = 3;
-    this.rufIn = 5;
     this.dissolve.value = 0;
     this.group.visible = true;
     this.event = 'erschienen';
     audio.play('kraehenkoenig.erscheint', x, z);
+    this.startRuf();
   }
 
-  private act(dt: number, enemy: Enemy, player: Player, enemies: Enemies, threats: Threats, world: World): void {
+  private act(dt: number, enemy: Enemy, player: Player, threats: Threats, world: World): void {
     const dx = player.position.x - enemy.x;
     const dz = player.position.z - enemy.z;
     const distance = Math.hypot(dx, dz);
@@ -258,10 +253,6 @@ export class Kraehenkoenig {
         this.turn(toPlayer, SPEC.turnRate * dt);
         // Er blickt zur Spielfigur, bevor er angreift: Wer hinter ihm läuft, hat Zeit.
         const facing = Math.cos(wrap(toPlayer - this.heading));
-        if (this.rufIn <= 0) {
-          this.startRuf();
-          break;
-        }
         if (this.welleIn <= 0 && distance >= SPEC.welle.minDistance && distance <= SPEC.welle.maxDistance && facing > 0.96) {
           // Die Bahn zeigt genau auf die Spielfigur: Wer ausweichen will, muss sich bewegen, statt auf einen Fehlwurf zu hoffen.
           this.heading = toPlayer;
@@ -307,7 +298,7 @@ export class Kraehenkoenig {
       case 'ruf': {
         // Er blickt weiter zur Spielfigur, aber langsam: Er ist ganz bei seinem Ruf.
         this.turn(toPlayer, SPEC.turnRate * 0.4 * dt);
-        if (!this.called && this.elapsed >= this.rufCall) this.call(enemy, enemies, threats);
+        if (!this.called && this.elapsed >= this.rufCall) this.call(enemy, threats);
         if (this.timer <= 0) this.mode = 'walk';
         break;
       }
@@ -382,39 +373,24 @@ export class Kraehenkoenig {
     threats.lane(enemy.x, enemy.z, this.heading, welle.length, welle.width, this.welleRelease);
   }
 
-  /** Beginnt den Ruf: Er holt aus, die Arme gehen auf; in der Sekunde `callAt` erschallt er. */
+  /** Beginnt den Ruf: Er holt aus, die Arme gehen auf; in der Sekunde `callAt` erschallt er und die Aura beginnt. */
   private startRuf(): void {
     const { ruf } = SPEC;
     this.mode = 'ruf';
     this.called = false;
     this.elapsed = 0;
     this.timer = ruf.seconds;
-    this.rufIn = ruf.cooldown;
     this.play('ruf', 0.15, false, this.pace('ruf', ruf.seconds));
   }
 
-  /** Der Ruf erschallt: Jeder andere Gegner im Umkreis wird für einige Sekunden schneller. */
-  private call(enemy: Enemy, enemies: Enemies, threats: Threats): void {
-    const { ruf } = SPEC;
+  /** Der Ruf erschallt: Von jetzt an, bis er fällt, laufen alle anderen Gegner der Karte schneller (`Enemies.rush`, gesetzt in `update`). */
+  private call(enemy: Enemy, threats: Threats): void {
     this.called = true;
-    this.calls++;
-    this.callX = enemy.x;
-    this.callZ = enemy.z;
-    this.callSelf = enemy;
-    enemies.queryRadius(enemy.x, enemy.z, ruf.radius, this.hasten);
-    this.callSelf = null;
-    threats.call(enemy.x, enemy.z, ruf.radius, 0.7);
+    threats.call(enemy.x, enemy.z, SPEC.ruf.radius, 0.7);
     threats.thud(enemy.x, enemy.z, 2.2);
     audio.play('kraehenkoenig.ruf', enemy.x, enemy.z);
-    // Gemeldet wird nur der erste Ruf der Nacht; die Anzeige soll nicht alle 8 Sekunden das Bild füllen.
-    if (this.calls === 1) this.event = 'ruf';
+    this.event = 'ruf';
   }
-
-  private readonly hasten = (other: Enemy): void => {
-    if (other === this.callSelf || other.hp <= 0) return;
-    if (Math.hypot(other.x - this.callX, other.z - this.callZ) > SPEC.ruf.radius) return;
-    other.haste = SPEC.ruf.duration;
-  };
 
   private updateDying(dt: number): void {
     this.timer -= dt;
@@ -456,10 +432,11 @@ export class Kraehenkoenig {
     this.playing = name;
   }
 
-  /** Wie stark er beim Ruf aufglüht: Es schwillt an, erreicht den Höhepunkt mit dem Ruf und klingt ab. */
+  /** Wie stark er beim Ruf aufglüht: Es schwillt an, erreicht den Höhepunkt mit dem Ruf und klingt auf einen Rest ab, der bleibt, solange die Aura wirkt. */
   private callGlow(): number {
-    if (this.mode !== 'ruf') return 0;
-    return Math.sin(Math.PI * Math.min(1, this.elapsed / SPEC.ruf.seconds));
+    const rest = this.called ? AURA_GLOW : 0;
+    if (this.mode !== 'ruf') return rest;
+    return Math.max(rest, Math.sin(Math.PI * Math.min(1, this.elapsed / SPEC.ruf.seconds)));
   }
 
   /** Ein Treffer lässt ihn kurz aufleuchten, wie die Horde; beim Ruf glüht er dazu rötlich. */

@@ -320,15 +320,15 @@ hatte er ihn in 220 s nur beim Kämpfer auf 67 %, bei den anderen Klassen kaum u
 
 Der Zwischenboss erscheint in Minute 8 (Sekunde 480, `CONFIG.kraehenkoenig.from`) am Rand des Bildes, noch vor dem Verschlinger. Er ist ein Nahkämpfer mit zwei Fernangriffen: Er geht auf die Figur zu, bis sie näher ist als 2,4 m (`stand`),
 und greift an, sobald er sie ansieht (wer hinter ihm läuft, hat Zeit). Wie die anderen Bosse ist er für die Angriffe der Figur ein Gegner wie jeder andere; er lässt sich verlangsamen (bis 70 % Tempo, `CONFIG.boss.slowFloor`), aber nicht festhalten.
-Hat er mehrere Angriffe bereit, wählt er in dieser Reihenfolge: Ruf, Welle, Hieb.
+Hat er mehrere Angriffe bereit, wählt er zuerst die Welle, dann den Hieb; der Ruf ist keine Wiederholung, sondern eine Aura.
 
 | Angriff | Ablauf | Zahlen (`CONFIG.kraehenkoenig`) |
 | ------- | ------ | ------------------------------- |
 | **Krallenhieb** (Standardangriff, Animation `Charged_Upward_Slash`) | Er holt zum Hieb aus; vor ihm steht ein Fächer als Warnung am Boden. Wer beim Treffer noch darin steht, wird getroffen. Wer sich seitlich oder nach hinten bewegt, weicht aus. | alle 0,9 s, 15 Schaden, Reichweite 3,2 m, Fächer von 126° |
 | **Krähenwelle** (Animation `Skill_03`) | Er kündigt eine Bahn an (blauer Streifen mit Pfeilspitzen, sie zeigt auf die Figur und bleibt dann stehen), wirft die Arme nach vorn, und ein Schwarm von 28 Krähen in vier gestaffelten Reihen stürmt wellenförmig durch die Bahn. Wer in der Bahn steht, wird einmal je Welle getroffen; wer aus ihr heraustritt, bleibt unverletzt. | alle 4 s, 30 Schaden, Ausführung 1,7 s (der Schwarm startet nach 1,05 s), Ziel 3,5 bis 24 m entfernt, Bahn 6 m breit und 30 m lang, 16 m/s |
-| **Krähenruf** (Animation `Kraehenruf`, selbst erstellt) | Er wirft den Kopf in den Nacken und reißt die Arme wie Flügel auf; ein roter Ring läuft über den Boden. Alle Gegner im Umkreis, auch die anderen Bosse, laufen 5 s lang doppelt so schnell und glühen dabei rötlich. Er selbst bleibt unberührt. Ein neuer Ruf erneuert die 5 s, sie addieren sich nicht. | alle 8 s, 25 m Umkreis, Tempo +100 %, 5 s, Ausführung 1,8 s (der Ruf erschallt nach 0,72 s) |
+| **Krähenruf** (Aura; Animation `Kraehenruf`, selbst erstellt) | Gleich nach seinem Erscheinen wirft er den Kopf in den Nacken und reißt die Arme wie Flügel auf; ein roter Ring läuft über den Boden. Von da an läuft **jeder andere Gegner der ganzen Karte** doppelt so schnell und glüht rötlich (auch die später entstehenden, auch Verschlinger und Stachelträger), **solange der Krähenkönig lebt**. Er selbst bleibt unberührt und glüht schwach weiter. Fällt er, ist die Aura vorbei. | einmal beim Erscheinen, Tempo +100 % (`ruf.speed`), Ausführung 1,8 s (der Ruf erschallt nach 0,72 s) |
 
-Die Wartezeit zählt vom Beginn des Angriffs, nicht von seinem Ende. Der erste Ruf kommt 5 s, die erste Welle 3 s nach seinem Erscheinen.
+Die Wartezeit der Welle zählt vom Beginn des Angriffs, nicht von seinem Ende. Die erste Welle kommt 3 s nach seinem Erscheinen. Solange er lebt, ist die ganze Horde doppelt so schnell: Ihn schnell zu erschlagen, ist also auch die Antwort auf die rasende Horde.
 
 **Leben:** 3200 (Stachelträger 2000, Verschlinger 4500); es wächst wie das der anderen Bosse mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; wie der Stachelträger lässt er keine Kiste fallen.
 
@@ -337,11 +337,11 @@ Die Wartezeit zählt vom Beginn des Angriffs, nicht von seinem Ende. Der erste R
 - „0,9 Geschwindigkeit“ beim Krallenhieb ist als ein Hieb alle 0,9 Sekunden gelesen (so bestätigt). Die Animation läuft dazu auf den Abschnitt von 0,45 s bis 1,65 s gerafft, die Kralle ist nach rund 0,47 s vorn.
 - Leben, Beute, Reichweite des Hiebs, Maße der Bahn und Tempo der Krähen, Tempo des Bosses (3 m/s, wie der Stachelträger) und die Zeit bis zum ersten Angriff sind geschätzt.
 - Die Welle zielt auf die Figur beim Beginn der Ankündigung; die Bahn bleibt dann stehen, damit die Figur ausweichen kann (wie die Fläche der Stachelsalve). Der Schwarm ist ein einziger Treffer je Welle, sonst würde jede Krähe einzeln zählen.
-- Der Ruf wirkt auch auf den Verschlinger und den Stachelträger (sie gehen doppelt so schnell, `hasteOf` in `enemies.ts`), nicht aber auf den König selbst. Die Meldung „Der Krähenruf: Die Horde rast“ erscheint nur beim ersten Ruf.
+- Der Ruf war zuerst ein Angriff (alle 8 s, 25 m Umkreis, 5 s lang). Auf Wunsch ist er jetzt eine Aura: kartenweit, solange der König lebt. Sie wirkt auch auf den Verschlinger und den Stachelträger (sie gehen doppelt so schnell, `Enemies.rush`), nicht aber auf den König selbst. Die Meldung „Der Krähenruf: Die Horde rast“ erscheint beim Ruf; der Ring von 25 m (`ruf.radius`) ist nur das Bild. Die Aura beginnt mit dem Ruf, 0,72 s nach seinem Auftritt, und endet mit seinem Fall.
 - Die Töne sind vorerst vorhandene Dateien unter neuen Ereignisnamen (`kraehenkoenig.erscheint`, `.klaue`, `.welle`, `.ruf`, `.faellt`; sie lassen sich in `audio.json` austauschen).
 
-**Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Hast der Gegner ist ein Zähler am Gegner (`Enemy.haste`); im Kampf entsteht nichts Neues.
-Der Messlauf weicht der angekündigten Bahn aus, erreicht Minute 8 mit seiner Automatik-Figur aber derzeit nicht (in der Probe vor diesem Stand fiel sie nach 281, 395 und 404 s, noch bevor irgendein Boss kam); die Werte des Königs sind darum ungeprüfte Startwerte. Er trägt die Felder `kraehenkoenig`, `kraehenkoenigFall`, `kraehenkoenigSchaden`, `kraehenkoenigRufe`, `kraehenkoenigHiebe` und `kraehenkoenigWellen` ins Ergebnis ein.
+**Technik.** Das Modell (`public/models/kraehenkoenig.glb`, 7,5 MB) kommt aus `tools/kraehenkoenig-aufbereiten.py` (siehe [Entwicklungswerkzeuge](#entwicklungswerkzeuge)). Die Krähen liegen in einem festen Vorrat von 64 Instanzen (`kraehen.ts`, Flügelschlag im Shader), die Aura ist ein einziger Faktor (`Enemies.rush`), den der König in jedem Bild setzt; im Kampf entsteht nichts Neues.
+Der Messlauf weicht der angekündigten Bahn aus, erreicht Minute 8 mit seiner Automatik-Figur aber derzeit nicht (in der Probe vor diesem Stand fiel sie nach 281, 395 und 404 s, noch bevor irgendein Boss kam); die Werte des Königs sind darum ungeprüfte Startwerte. Er trägt die Felder `kraehenkoenig`, `kraehenkoenigFall`, `kraehenkoenigSchaden`, `kraehenkoenigHiebe` und `kraehenkoenigWellen` ins Ergebnis ein.
 
 ## Statistik
 

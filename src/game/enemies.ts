@@ -52,8 +52,6 @@ export interface Enemy {
   thunderUntil: number;
   /** Faktor auf jeden Schaden, den er erleidet; 1 für alle, nur die Aura des Stachelträgers senkt ihn (stachelboss.ts). */
   guard: number;
-  /** Restsekunden des Krähenrufs: Solange sie laufen, ist er schneller (`hasteOf`, `CONFIG.kraehenkoenig.ruf`); 0 = ohne Ruf. */
-  haste: number;
 }
 
 /** Was die Horde dem Spiel meldet. */
@@ -102,7 +100,7 @@ const WHITE = new THREE.Color(0xffffff);
 const HELD = new THREE.Color(0x8d99a8);
 /** Wer gerade wirkt, schimmert kalt. */
 const CASTING = new THREE.Color(0x9fb4ff);
-/** Wen der Krähenruf antreibt, glüht rötlich: Er ist jetzt doppelt so schnell. */
+/** Solange die Aura des Krähenrufs wirkt, glüht die Horde rötlich: Sie ist jetzt doppelt so schnell. */
 const HASTED = new THREE.Color(0xff6a42);
 /** So lange zerfällt ein erschlagener Gegner zu Staub. */
 const FADE_SECONDS = 0.5;
@@ -115,11 +113,6 @@ const CAST_END = 0.999;
 const PLACEHOLDER_CLIP: HordeClip = { start: 0, frames: 1, seconds: 1 };
 const pose = new THREE.Object3D();
 const tint = new THREE.Color();
-
-/** Faktor auf das Tempo eines Gegners: der des Krähenrufs, solange er wirkt, sonst 1. Die Bosse rechnen ihn in ihr Gehen ein. */
-export function hasteOf(enemy: Enemy): number {
-  return enemy.haste > 0 ? CONFIG.kraehenkoenig.ruf.speed : 1;
-}
 
 /** Gegnerwellen: erzeugen, verfolgen, auseinanderhalten, zeichnen. */
 export class Enemies {
@@ -138,6 +131,11 @@ export class Enemies {
   private spawnBudget = 0;
   /** Was die Nachtart an den Gegnern ändert (siehe `nights.ts`); 1 heißt: nichts. */
   private speedFactor = 1;
+  /**
+   * Faktor auf das Tempo der ganzen Horde und der anderen Bosse: 1, solange der Krähenkönig nicht ruft; mit der Aura seines Rufs
+   * `CONFIG.kraehenkoenig.ruf.speed`, bis er fällt. Setzt ihn `Kraehenkoenig.update` in jedem Bild; die Bosse rechnen ihn in ihr Gehen ein.
+   */
+  rush = 1;
   private hpFactor = 1;
   private rateFactor = 1;
   private appearFrom: Readonly<Record<string, number>> = {};
@@ -218,6 +216,7 @@ export class Enemies {
     this.kills = 0;
     this.spawnBudget = 0;
     this.speedFactor = rules.enemySpeed ?? 1;
+    this.rush = 1;
     this.hpFactor = rules.enemyHp ?? 1;
     this.rateFactor = rules.spawnRate ?? 1;
     this.appearFrom = rules.appearFrom ?? {};
@@ -267,8 +266,7 @@ export class Enemies {
       const status = enemy.status;
       const held = status.hold.time > 0;
       const afraid = status.fear.time > 0;
-      const speed = enemy.type.speed * this.speedFactor * slowFactor(status) * hasteOf(enemy);
-      if (enemy.haste > 0) enemy.haste = Math.max(0, enemy.haste - dt);
+      const speed = enemy.type.speed * this.speedFactor * slowFactor(status) * this.rush;
       const rate = attackRate(status);
       const silenced = status.silence.time > 0;
       if (status.live > 0) {
@@ -538,14 +536,12 @@ export class Enemies {
       maxHp: hp,
       thunderUntil: 0,
       guard: 1,
-      haste: 0,
     };
     enemy.type = type;
     enemy.hp = hp;
     enemy.maxHp = hp;
     enemy.thunderUntil = 0;
     enemy.guard = 1;
-    enemy.haste = 0;
     enemy.pushX = 0;
     enemy.pushZ = 0;
     enemy.flash = 0;
@@ -680,14 +676,14 @@ export class Enemies {
       tint.copy(WHITE);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.6).multiplyScalar(1.6);
-      if (enemy.haste > 0) tint.lerp(HASTED, 0.55);
+      if (this.rush > 1) tint.lerp(HASTED, 0.45);
       tint.multiplyScalar(1 + FLASH_GAIN * enemy.flash);
     } else {
       pose.scale.setScalar(enemy.type.scale * grow * (1 - enemy.fade));
       tint.set(enemy.type.color);
       if (enemy.status.hold.time > 0) tint.lerp(HELD, 0.55);
       if (enemy.casting > 0) tint.lerp(CASTING, 0.7);
-      if (enemy.haste > 0) tint.lerp(HASTED, 0.55);
+      if (this.rush > 1) tint.lerp(HASTED, 0.45);
       tint.lerp(WHITE, enemy.flash);
     }
     pose.updateMatrix();

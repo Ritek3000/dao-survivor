@@ -20,7 +20,7 @@ const DARK_DUST = 0x3a3d4c;
 /** Die Warnfarbe der Stachelsalve: glühendes Orange, damit sie sich vom kalten Blau der Finsternis abhebt. */
 const WARNING = 0xff9a45;
 const WARNING_SOFT = 0xb85a22;
-/** Der Krähenruf glüht in der Farbe, in der die Angetriebenen schimmern (`enemies.ts`: `HASTED`). */
+/** Der Krähenruf glüht in der Farbe, in der die angetriebene Horde schimmert (`enemies.ts`: `HASTED`). */
 const CALL = 0xff6a42;
 const WHITE = new THREE.Color(1, 1, 1);
 const TAU = Math.PI * 2;
@@ -162,7 +162,7 @@ export class Threats {
 
   /**
    * Der Krähenruf des Krähenkönigs: Ein glühender Ring und eine Welle aus Staub laufen in `seconds` Sekunden von (x, z) bis `radius` Meter nach außen.
-   * Wer darin steht, wird schneller (siehe `Enemy.haste`); der Ring selbst tut der Figur nichts.
+   * Der Ring ist nur das Bild des Rufs (die Aura wirkt auf die ganze Karte, siehe `Enemies.rush`) und tut der Figur nichts.
    */
   call(x: number, z: number, radius: number, seconds: number): void {
     const front = Math.max(1, radius - 1.4);

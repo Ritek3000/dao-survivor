@@ -15,7 +15,7 @@ import { audio } from '../audio';
 import { CONFIG } from '../config';
 import { createRandom, deriveSeed, type Random } from '../core/random';
 import { extendShader, swallowedByFinsternis } from './darkness';
-import { hasteOf, type Enemies, type Enemy } from './enemies';
+import type { Enemies, Enemy } from './enemies';
 import type { BossModel } from './models';
 import type { Player } from './player';
 import { Quills, type SalveZone } from './quills';
@@ -256,7 +256,7 @@ export class Stachelboss {
       this.salveIn -= dt;
       this.updateRage(dt, enemy);
       this.updateAura(dt, enemy, player);
-      this.act(dt, enemy, player, threats, world);
+      this.act(dt, enemy, player, threats, world, enemies.rush);
       this.group.position.set(enemy.x, 0, enemy.z);
       this.group.rotation.y = this.heading;
       enemy.heading = this.heading;
@@ -370,7 +370,7 @@ export class Stachelboss {
     return this.raging ? SPEC.rage.speed : 1;
   }
 
-  private act(dt: number, enemy: Enemy, player: Player, threats: Threats, world: World): void {
+  private act(dt: number, enemy: Enemy, player: Player, threats: Threats, world: World, rush: number): void {
     const dx = player.position.x - enemy.x;
     const dz = player.position.z - enemy.z;
     const distance = Math.hypot(dx, dz);
@@ -402,7 +402,7 @@ export class Stachelboss {
           }
         }
         // Er geht dorthin, wohin er blickt; steht die Spielfigur seitlich, dreht er sich erst. Nah genug, bleibt er stehen.
-        const speed = TYPE.speed * slowFactor(enemy.status, CONFIG.boss.slowFloor) * hasteOf(enemy) * Math.max(0, facing);
+        const speed = TYPE.speed * slowFactor(enemy.status, CONFIG.boss.slowFloor) * rush * Math.max(0, facing);
         if (distance > SPEC.stand && speed > 0.3) {
           enemy.x += Math.sin(this.heading) * speed * dt;
           enemy.z += Math.cos(this.heading) * speed * dt;

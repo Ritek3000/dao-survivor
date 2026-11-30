@@ -621,7 +621,7 @@ export class Game {
     }
     this.kraehenkoenig.fall(this.time);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt`);
+    this.hud.announce(`${name} fällt · Die Horde wird wieder langsamer`);
   }
 
   /** Legt einen gefallenen Gegenstand hin; ist kein Platz am Boden, geht er gleich in den Beutel. */
