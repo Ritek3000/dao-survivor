@@ -148,6 +148,12 @@ export const CONFIG = {
     enemyHp: 0.05,
     /** Zuschlag je Grad auf den Schaden, den Gegner, Verschlinger und Schwarzer Sog der Figur zufügen (0,025 = +2,5 %). */
     enemyDamage: 0.025,
+    /**
+     * Der Expertenmodus einer Nachtart steht einer Klasse offen, sobald sie die Nachtart im Grundmodus in diesem Grad geschafft hat (0 = schon der erste Sieg).
+     * Der Expertenmodus hat einen eigenen Zähler mit denselben Grade-Regeln; sein Unterschied ist, dass die Bosse ihre Auren weitergeben (`game/auren.ts`).
+     * **Ein Vorschlag und Startwert.**
+     */
+    expertFrom: 0,
   },
   world: {
     /** Begehbarer Bereich; die Steinmale stehen an seinem Rand. */

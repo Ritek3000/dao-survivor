@@ -1,6 +1,6 @@
 /**
  * Der Spielstand, der den Neustart überdauern soll: das Gold, die Gegenstände jeder Klasse, die Truhe, der Stand des Händlers und die
- * Grade der Nächte.
+ * Grade der Nächte (je Klasse, normal und im Expertenmodus).
  *
  * Wo er liegt, versteckt `TextStore` (siehe `storage.ts`): im Browser in `localStorage`, in einer Desktop-Hülle
  * später etwa in einer Datei; dafür gibt es `useSavegameStore`. Gespeichert wird als JSON mit Versionsnummer.
@@ -21,9 +21,9 @@
 import { browserTextStore, type TextStore } from './storage';
 
 /** Die Fassung des Formats, die dieser Code schreibt. */
-export const SAVEGAME_VERSION = 9;
+export const SAVEGAME_VERSION = 10;
 /**
- * Stände von einer älteren Fassung als dieser werden vor dem Heben gesichert. Das Heben von Fassung 6 auf 7, von 7 auf 8 und von 8 auf 9
+ * Stände von einer älteren Fassung als dieser werden vor dem Heben gesichert. Das Heben von Fassung 6 auf 7, von 7 auf 8, von 8 auf 9 und von 9 auf 10
  * verwirft nichts; die Sicherung aus der Umstellung auf Fassung 6 (die Ränge der Steigerungen) soll darum nicht davon überschrieben werden.
  */
 const BACKUP_BELOW = 6;
@@ -46,6 +46,9 @@ const MAX_STORED_REROLLS = 99;
 const MAX_STORED_GRADE = 99;
 const MAX_STORED_NIGHTS = 64;
 const MAX_STORED_NIGHT_ID = 40;
+/** Obergrenzen für die Klassen, die Grade haben (seit Fassung 10 zählt jede Klasse für sich), und für die Länge ihrer Kennung. */
+const MAX_STORED_GRADE_CLASSES = 64;
+const MAX_STORED_CLASS_ID = 40;
 
 /**
  * Die Gegenstände der Klassen, so wie sie im Spielstand liegen. Was ein Gegenstand ist, kennt `game/items.ts`; dieser Teil
@@ -92,11 +95,16 @@ export interface Savegame {
    */
   refund: number;
   /**
-   * Seit Fassung 8: der höchste geschaffte Grad je Nachtart (Kennung → Grad, siehe `game/grade.ts`). Eine Nachtart ohne Eintrag wurde
-   * noch nie geschafft; Grad 0 ist der Grundgrad, also bedeutet ein Eintrag von 0: Grad 0 geschafft, Grad 1 wählbar. Kennungen, die das
-   * Spiel nicht kennt, bleiben stehen.
+   * Seit Fassung 8 die Grade der Nächte, seit Fassung 10 je Klasse: Klasse (Kennung) → Nachtart (Kennung) → höchster geschaffter Grad (siehe
+   * `game/grade.ts`). Eine Nachtart ohne Eintrag wurde von der Klasse noch nie geschafft; Grad 0 ist der Grundgrad, also bedeutet ein Eintrag von 0:
+   * Grad 0 geschafft, Grad 1 wählbar. Kennungen, die das Spiel nicht kennt, bleiben stehen.
    */
-  grades: Record<string, number>;
+  grades: Record<string, Record<string, number>>;
+  /**
+   * Seit Fassung 10: der Zähler des Expertenmodus, gebaut wie `grades` (Klasse → Nachtart → höchster geschaffter Grad). Der Expertenmodus einer Nachtart zählt
+   * für sich: Er hat eigene Grade, und sein Grad 0 ist der erste Sieg im Expertenmodus.
+   */
+  expert: Record<string, Record<string, number>>;
 }
 
 export type SavegameStore = TextStore;
@@ -115,7 +123,7 @@ export function useSavegameStore(next: SavegameStore, nextBackup: SavegameStore 
 }
 
 export function emptySavegame(): Savegame {
-  return { version: SAVEGAME_VERSION, gold: 0, items: emptyItems(), refund: 0, grades: {} };
+  return { version: SAVEGAME_VERSION, gold: 0, items: emptyItems(), refund: 0, grades: {}, expert: {} };
 }
 
 function emptyItems(): StoredItems {
@@ -162,6 +170,7 @@ function savegameFromRecord(parsed: Record<string, unknown>): Savegame {
   if (version < 7) raw = von6auf7(raw);
   if (version < 8) raw = von7auf8(raw);
   if (version < 9) raw = von8auf9(raw);
+  if (version < 10) raw = von9auf10(raw);
 
   if (typeof raw.version === 'number' && Number.isFinite(raw.version)) {
     // Ein Stand aus einer neueren Fassung wird so gut gelesen wie möglich, seine Nummer aber nicht zurückgesetzt.
@@ -170,7 +179,8 @@ function savegameFromRecord(parsed: Record<string, unknown>): Savegame {
   save.gold = wholeNumber(raw.gold, Number.MAX_SAFE_INTEGER);
   save.refund = wholeNumber(raw.refund, Number.MAX_SAFE_INTEGER);
   save.items = parseItems(raw.items);
-  save.grades = parseGrades(raw.grades);
+  save.grades = parseGradeTable(raw.grades);
+  save.expert = parseGradeTable(raw.expert);
   return save;
 }
 
@@ -266,8 +276,25 @@ function von8auf9(raw: Record<string, unknown>): Record<string, unknown> {
   return { ...raw, version: 9 };
 }
 
-/** Liest die Grade; ein Eintrag, der keine Zahl ab 0 ist, fällt weg (er würde sonst als geschaffter Grad 0 gelten). */
-function parseGrades(raw: unknown): Record<string, number> {
+/**
+ * Die Klassen, die es bis Fassung 9 gab: Bis dahin zählten die Grade für alle gemeinsam. Eingefrorene Werte der alten Fassung (wie `RETIRED_UPGRADES`),
+ * keine Stellschraube: Eine Klasse, die später dazukommt, fängt bei den Graden von vorn an.
+ */
+const CLASSES_UNTIL_V9: readonly string[] = ['kaempfer', 'wildnislaeufer', 'magier'];
+
+/**
+ * Fassung 10: Jede Klasse schaltet die Grade selbst frei, und der Expertenmodus hat einen eigenen Zähler. Wer Grade hatte, behält sie: Der alte gemeinsame
+ * Stand ging an jede der drei Klassen, die es bis Fassung 9 gab, denn wer ihn erreicht hat, ist nicht mehr zu erkennen. Der Expertenmodus beginnt leer.
+ */
+function von9auf10(raw: Record<string, unknown>): Record<string, unknown> {
+  const shared = parseNightGrades(raw.grades);
+  const grades: Record<string, Record<string, number>> = {};
+  if (Object.keys(shared).length > 0) for (const classId of CLASSES_UNTIL_V9) grades[classId] = { ...shared };
+  return { ...raw, version: 10, grades, expert: {} };
+}
+
+/** Liest die Grade einer Klasse (Nachtart → Grad); ein Eintrag, der keine Zahl ab 0 ist, fällt weg (er würde sonst als geschaffter Grad 0 gelten). */
+function parseNightGrades(raw: unknown): Record<string, number> {
   const grades: Record<string, number> = {};
   if (!isRecord(raw)) return grades;
   for (const [id, value] of Object.entries(raw).slice(0, MAX_STORED_NIGHTS)) {
@@ -276,6 +303,18 @@ function parseGrades(raw: unknown): Record<string, number> {
     grades[id] = Math.min(MAX_STORED_GRADE, Math.floor(value));
   }
   return grades;
+}
+
+/** Liest eine Tabelle der Grade: Klasse → Nachtart → Grad. Klassen ohne einen gültigen Eintrag fallen weg. */
+function parseGradeTable(raw: unknown): Record<string, Record<string, number>> {
+  const table: Record<string, Record<string, number>> = {};
+  if (!isRecord(raw)) return table;
+  for (const [classId, perClass] of Object.entries(raw).slice(0, MAX_STORED_GRADE_CLASSES)) {
+    if (classId.length === 0 || classId.length > MAX_STORED_CLASS_ID) continue;
+    const grades = parseNightGrades(perClass);
+    if (Object.keys(grades).length > 0) table[classId] = grades;
+  }
+  return table;
 }
 
 function parseShop(raw: unknown): StoredShop {
@@ -348,12 +387,21 @@ export function writeSavegame(save: Savegame): void {
   store.write(JSON.stringify(save));
 }
 
-/** Was ein Stand dem Spieler wert ist, in drei Zahlen: das Gold, die Gegenstände (angelegt, im Inventar und in der Truhe) und die Nachtarten mit einem geschafften Grad. */
+/** Was ein Stand dem Spieler wert ist, in drei Zahlen: das Gold, die Gegenstände (angelegt, im Inventar und in der Truhe) und die Nachtarten mit einem geschafften Grad (bei irgendeiner Klasse). */
 export interface SavegameSummary {
   gold: number;
   items: number;
-  /** Bei wie vielen Nachtarten schon ein Grad geschafft ist. */
+  /** Bei wie vielen Nachtarten schon eine Klasse einen Grad geschafft hat. */
   nights: number;
+}
+
+/** Die Nachtarten, in denen irgendeine Klasse schon einen Grad geschafft hat (normal oder als Experte). */
+export function gradedNights(save: Savegame): Set<string> {
+  const nights = new Set<string>();
+  for (const table of [save.grades, save.expert]) {
+    for (const perClass of Object.values(table)) for (const night of Object.keys(perClass)) nights.add(night);
+  }
+  return nights;
 }
 
 export function summarizeSavegame(save: Savegame): SavegameSummary {
@@ -362,7 +410,7 @@ export function summarizeSavegame(save: Savegame): SavegameSummary {
     items += perClass.inventory.filter(isRecord).length + Object.values(perClass.equipment).filter(isRecord).length;
   }
   for (const tab of save.items.chest.tabs) items += tab.slots.filter(isRecord).length;
-  return { gold: save.gold, items, nights: Object.keys(save.grades).length };
+  return { gold: save.gold, items, nights: gradedNights(save).size };
 }
 
 /** So große Dateien liest das Spiel höchstens als Spielstand ein; ein echter ist weit kleiner (auch eingerückt nur einige Hundert KB). */

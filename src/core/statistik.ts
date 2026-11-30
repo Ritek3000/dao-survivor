@@ -16,8 +16,11 @@
 
 import { browserTextStore, type TextStore } from './storage';
 
-/** Die Fassung des Formats, die dieser Code schreibt. Fassung 2 kam mit der Nachtart und dem Grad dazu (`night`, `grade`). */
-export const STATISTIK_VERSION = 2;
+/**
+ * Die Fassung des Formats, die dieser Code schreibt. Fassung 2 kam mit der Nachtart und dem Grad dazu (`night`, `grade`), Fassung 3 mit dem
+ * Expertenmodus (`expert`).
+ */
+export const STATISTIK_VERSION = 3;
 
 /** Wie eine Nacht endete: Sonnenaufgang erlebt, gefallen (auch verstaubt) oder über das Pausenmenü abgebrochen. */
 export type RunOutcome = 'won' | 'fallen' | 'aborted';
@@ -43,6 +46,11 @@ export interface RunRecord {
   night: string;
   /** Der gewählte Grad der Nacht (0 ist der Grundgrad, siehe `game/grade.ts`); 0 auch dort, wo die Nachtart unbekannt ist. */
   grade: number;
+  /**
+   * Seit Fassung 3: Lief die Nacht im Expertenmodus (siehe `game/grade.ts`)? Sein Grad zählt für sich, ein Grad 2 als Experte ist nicht der Grad 2 der Nachtart.
+   * Die Auswertung (`auswertung.ts`) und die Sammelstelle nehmen solche Nächte noch nicht auf; im Protokoll bleiben sie. Ältere Nächte waren keine Expertennächte.
+   */
+  expert: boolean;
   outcome: RunOutcome;
   /** Überlebte Sekunden, ganz; höchstens `CONFIG.run.nightSeconds`. */
   seconds: number;
@@ -136,6 +144,7 @@ function parseRun(raw: unknown): RunRecord | null {
     classId,
     night,
     grade: night ? wholeNumber(raw.grade, MAX_GRADE) : 0,
+    expert: raw.expert === true,
     outcome,
     seconds: wholeNumber(raw.seconds, MAX_SECONDS),
     level: Math.max(1, wholeNumber(raw.level, MAX_LEVEL)),

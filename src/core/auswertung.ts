@@ -98,6 +98,9 @@ export function tallyRun(tally: Tally, run: RunRecord): void {
 export function evaluate(runs: readonly RunRecord[]): Auswertung {
   const result = emptyAuswertung();
   for (const run of runs) {
+    // Nächte im Expertenmodus (seit Statistik-Fassung 3) zählen hier noch nicht mit: Mit eigenem Grad und anderen Gegnern würden sie die Zähler der
+    // Nachtarten verfälschen. Im Protokoll bleiben sie; eine eigene Auswertung dafür ist ein späterer Schritt.
+    if (run.expert) continue;
     tallyRun(result.total, run);
     tallyRun(slot(result.byClass, run.classId, emptyTally), run);
     // Eine Nacht ohne bekannte Nachtart zählt nur insgesamt und bei ihrer Klasse.

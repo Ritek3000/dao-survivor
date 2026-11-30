@@ -37,8 +37,12 @@ async function request(path: string, body: unknown, extra: Record<string, string
   }
 }
 
-/** Schickt eine Nacht an die Sammelstelle. Ohne Rückmeldung: Ein Fehler steht nur in der Konsole. */
+/**
+ * Schickt eine Nacht an die Sammelstelle. Ohne Rückmeldung: Ein Fehler steht nur in der Konsole. Nächte im Expertenmodus gehen noch nicht hin: Die Tabelle
+ * kennt dafür keine Spalte, und ihr Grad würde als Grad der Nachtart gezählt.
+ */
 export function sendRun(run: RunRecord): void {
+  if (run.expert) return;
   const payload = {
     id: run.id,
     game_version: run.version,

@@ -9,6 +9,10 @@
  *
  * Der Boss setzt seine Aura in jedem Bild neu (`set`), mit sich als Träger, solange er lebt, und ohne Träger, sobald er gefallen ist; so endet sie
  * von selbst. Wer sie liest, fragt `factor(id, enemy)`: Für den Träger gilt 1. Es entsteht nie etwas Neues; die vier Auren haben feste Plätze.
+ *
+ * Im Expertenmodus (siehe `grade.ts`) erbt der nächste Boss die Aura eines gefallenen: `inherit` macht ihn zum Träger, sobald der Besitzer gefallen ist. Eine Aura
+ * hat dabei weiter genau einen Träger; sie wandert nur von einem Boss zum nächsten und wirkt erst, wenn der Erbe da ist. Der Erbe ist von ihr ausgenommen
+ * wie jeder Träger, strahlt sie aber auf alle anderen aus.
  */
 import type { Enemy } from './enemies';
 
@@ -27,12 +31,29 @@ export class Auren {
     ruestung: { factor: 1, bearer: null },
     staerke: { factor: 1, bearer: null },
   };
+  /**
+   * Der Faktor, den der Besitzer jeder Aura zuletzt gemeldet hat, auch als er sie nicht (mehr) trug: Ein Erbe trägt die Aura mit demselben Faktor (`inherit`).
+   * Die Bosse melden ihn in jedem Bild über `set`, auch vor ihrem Erscheinen und nach ihrem Fall.
+   */
+  private readonly strength: Record<AuraId, number> = { tempo: 1, leben: 1, ruestung: 1, staerke: 1 };
 
   /** Der Boss `bearer` trägt die Aura `id` mit dem Faktor `factor`; `null`: Niemand trägt sie, sie wirkt nicht. */
   set(id: AuraId, bearer: Enemy | null, factor: number): void {
     const aura = this.auras[id];
+    this.strength[id] = factor;
     aura.bearer = bearer;
     aura.factor = bearer ? factor : 1;
+  }
+
+  /**
+   * Expertenmodus: Der Besitzer der Aura `id` ist gefallen, und `heir` trägt sie nun an seiner Stelle (ein Boss, der noch lebt). Ohne Erben (`null`, der nächste Boss
+   * ist noch nicht da) wirkt sie nicht, bis er erscheint; das Spiel ruft es jedes Bild nach den Bossen auf (`Game.passAuras`), denn der gefallene Besitzer
+   * setzt sie dort auf „niemand“ zurück. Der Faktor ist der des Besitzers, so wie er ihn zuletzt gemeldet hat.
+   */
+  inherit(id: AuraId, heir: Enemy | null): void {
+    const aura = this.auras[id];
+    aura.bearer = heir;
+    aura.factor = heir ? this.strength[id] : 1;
   }
 
   /** Der Faktor der Aura für diesen Gegner: 1, wenn sie nicht wirkt oder er sie selbst trägt. */
@@ -52,5 +73,6 @@ export class Auren {
       aura.factor = 1;
       aura.bearer = null;
     }
+    for (const id of Object.keys(this.strength) as AuraId[]) this.strength[id] = 1;
   }
 }

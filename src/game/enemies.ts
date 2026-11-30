@@ -151,6 +151,8 @@ export class Enemies {
    * Weicht der Faktor der Aura davon ab, rechnet `syncLife` die Lebenden um; wer neu entsteht, bekommt ihn gleich mit.
    */
   private lifeBaked = 1;
+  /** Wer beim letzten Umrechnen (`syncLife`) Träger der Aura war und darum nicht mitgerechnet wurde. */
+  private lifeBearer: Enemy | null = null;
   private hpFactor = 1;
   private rateFactor = 1;
   private appearFrom: Readonly<Record<string, number>> = {};
@@ -243,6 +245,7 @@ export class Enemies {
     this.speedFactor = rules.enemySpeed ?? 1;
     this.auren.reset();
     this.lifeBaked = 1;
+    this.lifeBearer = null;
     this.hpFactor = rules.enemyHp ?? 1;
     this.rateFactor = rules.spawnRate ?? 1;
     this.appearFrom = rules.appearFrom ?? {};
@@ -578,17 +581,22 @@ export class Enemies {
    * endet), rechnen sich `hp` und `maxHp` der Lebenden um den Quotienten um: Wer zur Hälfte erschlagen ist, bleibt es, und die Hinrichtung der Evolutionen
    * misst weiter am Anteil. Wer später entsteht, bekommt den Faktor in `fresh` mit, damit er beim Ende der Aura ebenso zurückgerechnet wird.
    * Den Träger rechnet nichts um: Beim Beginn der Aura steht er unter den Lebenden und bleibt ausgenommen, beim Ende ist er schon gefallen.
+   * Im Expertenmodus kann der Träger wechseln, ohne dass sich der Faktor ändert (der Erbe lebt schon, wenn der Besitzer fällt): Dann rechnet sich der neue
+   * Träger zurück, denn er war bis eben einer von den anderen, und ein noch lebender alter Träger hoch.
    */
   private syncLife(): void {
     const { factor, bearer } = this.auren.of('leben');
-    if (factor === this.lifeBaked) return;
-    const ratio = factor / this.lifeBaked;
+    if (factor === this.lifeBaked && bearer === this.lifeBearer) return;
     for (const enemy of this.alive) {
-      if (enemy === bearer) continue;
+      const before = enemy === this.lifeBearer ? 1 : this.lifeBaked;
+      const after = enemy === bearer ? 1 : factor;
+      if (before === after) continue;
+      const ratio = after / before;
       enemy.hp *= ratio;
       enemy.maxHp *= ratio;
     }
     this.lifeBaked = factor;
+    this.lifeBearer = bearer;
   }
 
   private spawn(dt: number, time: number, player: Player): void {

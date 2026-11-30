@@ -7,6 +7,7 @@
  */
 import { CONFIG } from '../config';
 import { createRandom, deriveSeed } from '../core/random';
+import type { Enemy } from './enemies';
 
 export const BOSS_IDS = ['verschlinger', 'stachelboss', 'kraehenkoenig', 'finsterlaeufer'] as const;
 export type BossId = (typeof BOSS_IDS)[number];
@@ -20,7 +21,7 @@ export interface BossPlan {
 /** Was ein Boss der Folge können muss, damit das Spiel ihn gleich behandeln kann. */
 export interface BossLike {
   /** Sein Eintrag in der Horde, solange er lebt. */
-  readonly enemy: object | null;
+  readonly enemy: Enemy | null;
   readonly appeared: boolean;
   readonly slain: boolean;
   /** Anteil seines Lebens von 0 bis 1. */

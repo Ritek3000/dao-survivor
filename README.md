@@ -93,7 +93,8 @@ So funktioniert der Upload:
 | M                          | Ton an oder aus                         |
 | 1, 2, 3 oder Pfeile, Enter (auch Leertaste) | Klasse und Stärkungen wählen, Bestätigen; beim Startangriff gelten 1 bis 7; in der Anleitung blättern Auf und Ab |
 | 1 bis 4 (bei der Nachtart) | Nachtart wählen; Esc führt jeweils einen Schritt zurück |
-| Pfeil hoch und runter, W und S oder + und − (bei der Nachtart) | Grad der gewählten Nachtart ändern, sobald man sie einmal geschafft hat (siehe [Grade der Nächte](#grade-der-nächte)) |
+| Pfeil hoch und runter, W und S oder + und − (bei der Nachtart) | Grad der gewählten Nachtart ändern, sobald die Klasse sie einmal geschafft hat (siehe [Grade der Nächte](#grade-der-nächte)) |
+| E (bei der Nachtart)       | Expertenmodus der gewählten Nachtart ein- oder ausschalten, sobald die Klasse die Nachtart geschafft hat (siehe [Expertenmodus](#expertenmodus)) |
 | R, X (beim Stufenaufstieg) | Karten neu würfeln; eine Karte verbannen (danach die Karte wählen, X oder Esc bricht ab) |
 | F (bei der Klassenwahl)    | Aussehen der gewählten Klasse wechseln: Mann oder Frau (siehe [Mann und Frau](#mann-und-frau)) |
 | L oder U                   | Lager öffnen: Ausrüstung, Truhe und Händler (bei der Klassenwahl und am Ende der Nacht; sobald es Gegenstände oder Gold gibt, siehe [Gegenstände](#gegenstände)). U war die Taste der entfallenen Steigerungen |
@@ -275,8 +276,9 @@ kennen ihre Nachtart nicht (sie wurde nicht festgehalten) und zählen dort nicht
 
 ### Grade der Nächte
 
-Wer eine Nachtart geschafft hat (die Sonne geht auf), darf sie beim nächsten Mal einen **Grad** höher wählen. Jede Nachtart beginnt bei Grad 0 und zählt für sich; der Stand gilt für alle Klassen gemeinsam.
-Nach dem ersten Sieg in einer Nachtart zeigt ihre Karte einen Zähler `− Grad 2 +`, darunter was der Grad ändert und wie weit man sie geschafft hat; vorher sieht die Karte aus wie bisher. Vorgewählt ist immer der höchste Grad,
+Wer eine Nachtart geschafft hat (die Sonne geht auf), darf sie beim nächsten Mal einen **Grad** höher wählen. Jede Nachtart beginnt bei Grad 0 und zählt für sich, und **jede Klasse schaltet ihre Grade selbst frei**: Was der Kämpfer in der Rotnacht
+geschafft hat, öffnet der Magierin nichts; die Karten der Nachtarten zeigen immer den Stand der Klasse, die man gewählt hat.
+Nach dem ersten Sieg der Klasse in einer Nachtart zeigt ihre Karte einen Zähler `− Grad 2 +`, darunter was der Grad ändert und wie weit man sie geschafft hat; vorher sieht die Karte aus wie bisher. Vorgewählt ist immer der höchste Grad,
 den man wählen darf: der höchste geschaffte plus 1 (`Grade.highest`, höchstens `CONFIG.grade.max` = 99). Niedrigere Grade bleiben jederzeit wählbar. Verstellt wird er mit den Knöpfen, mit Pfeil hoch und runter (W und S)
 oder mit + und −; die Aktionen `gradeUp` und `gradeDown` in `src/core/input.ts` hängen am Zeichen und nicht an einer Taste, damit es auf jeder Tastatur geht. Ein Klick auf einen Knopf wählt die Karte mit.
 Nur ein Sieg schaltet frei: Fallen und Abbrechen ändern nichts, ebenso ein Sieg in einem Grad unter dem höchsten geschafften. Das Endbild nennt, was ein Sieg freigeschaltet hat; in der Nacht steht der Grad im Bild und über der Uhr
@@ -287,8 +289,35 @@ um 2,5 % je Grad (`CONFIG.grade.enemyDamage`, als Faktor `Stats.taken`; das gilt
 Nachtart obendrauf (`rulesAt` in `nights.ts`; Blaunacht, Grad 2: Leben × 1,5 × 1,1). Tempo und Zahl der Gegner bleiben unberührt: Läufer (4,3 m/s) wären schon ab Grad 3 schneller als die Figur (5,5 m/s), und bei 350 gleichzeitigen
 Gegnern ist ohnehin Schluss. Der Lohn ändert sich mit dem Grad nicht. Das sind Vorschläge und Startwerte, keine Lore; die Zahlen stehen in `CONFIG.grade`.
 
-**Speicherung.** Die Grade liegen im Spielstand (Fassung 8, Feld `grades`: Nachtart → höchster geschaffter Grad; fehlt die Nachtart, wurde sie nie geschafft). Darum nehmen *Spielstand als Datei sichern* und *aus Datei laden* sie mit,
+**Speicherung.** Die Grade liegen im Spielstand (seit Fassung 10 Feld `grades`: Klasse → Nachtart → höchster geschaffter Grad; fehlt die Nachtart, hat die Klasse sie nie geschafft; dazu das Feld `expert` für den [Expertenmodus](#expertenmodus)). Darum nehmen *Spielstand als Datei sichern* und *aus Datei laden* sie mit,
 und „Neues Spiel“ löscht sie (die Rückfrage nennt sie). `Grade` (`src/game/grade.ts`) folgt dem Muster der Börse: Sie liest vor jeder Änderung den gespeicherten Stand neu und schreibt nichts, solange `persist` aus ist (der Messlauf).
+**Alte Stände.** Bis Fassung 9 galten die Grade für alle Klassen gemeinsam (Feld `grades`: Nachtart → Grad). `parseSavegame` hebt einen solchen Stand in `von9auf10` an: Der gemeinsame Stand geht **an jede der drei Klassen, die es bis dahin gab**
+(`CLASSES_UNTIL_V9`, ein eingefrorener Wert der alten Fassung), denn wer ihn erreicht hat, ist nicht mehr zu erkennen; so verliert niemand etwas. Der Expertenmodus beginnt leer. Eine Klasse, die später dazukommt, fängt bei den Graden von vorn an.
+Das gilt auch für Sicherungsdateien aus älteren Fassungen und für Stände, die aus einer Datei geladen werden.
+
+### Expertenmodus
+
+Zu jeder Nachtart gibt es einen **Expertenmodus** mit einem **eigenen Gradzähler**. Er steht einer Klasse für eine Nachtart offen, sobald sie die Nachtart im Grundmodus geschafft hat (`CONFIG.grade.expertFrom: 0`, schon der erste Sieg). Dann zeigt die Karte der
+Nachtart über dem Gradzähler den Schalter *Normal | Experte* (Klick oder E). Im Expertenmodus gilt der Zähler des Experten: Er beginnt bei Grad 0, ein Sieg dort öffnet Grad 1 und so fort, mit denselben Regeln wie im Grundmodus (Fallen und Abbrechen ändern nichts).
+Ein Sieg im Expertenmodus zählt nur dort, ein Sieg im Grundmodus nur im Grundmodus. Der Grad wirkt in beiden gleich (siehe oben); der Expertenmodus ändert zusätzlich eines: **Die Auren der Bosse werden von Boss zu Boss weitergegeben** (siehe [Die Auren der Bosse](#die-auren-der-bosse)).
+In der Nacht und im Endbild heißt es „Rotnacht · Experte · Grad 2“.
+
+**Weitergabe der Auren.** Fällt ein Boss, erbt seine Aura der **nächste Boss der Folge, der noch nicht gefallen ist** (`Game.passAuras`, `Auren.inherit`). Der zweite Boss trägt also die Aura des ersten und seine eigene, der dritte die der ersten beiden und seine eigene, der vierte alle vier.
+Der Erbe strahlt sie wie jeder Träger auf alle anderen Gegner aus, solange er lebt, und ist selbst von ihr ausgenommen (genau wie von seiner eigenen). Eine Aura hat dabei immer genau einen Träger; sie wandert nur weiter.
+
+- Ist der Erbe noch nicht erschienen, wirkt die Aura nicht, bis er kommt (wie im Grundmodus, wo sie mit dem Fall des Bosses endet); er bringt sie dann mit. Lebt er schon, übernimmt er sie sofort mit dem Fall des Besitzers. Das Mehrleben des Verschlingers rechnet beim Wechsel mit: Der neue Träger
+  verliert das Mehrleben, das er bis dahin als einer der anderen hatte (`Enemies.syncLife`).
+- Lebt der Besitzer noch, wenn der nächste Boss erscheint, trägt er seine Aura selbst weiter, und der nächste Boss ist wie im Grundmodus von ihr betroffen. Fällt ein Boss vor einem früheren (die Bosse können nebeneinander leben), geht seine Aura am früheren vorbei an den nächsten späteren.
+- Die Meldungen: Beim Fall steht „… fällt · Seine Aura geht an den nächsten Boss über“ (trägt der letzte Boss mehrere Auren: „Alle Auren erlöschen“), beim Erscheinen eines Erben zeigt jede geerbte Aura ihren Ring am Boss, und eine zweite Meldung nennt sie („Geerbt: +50 % Leben · +25 % Schaden · Tempo ×2“).
+- Die Aura des Krähenkönigs beginnt bei ihm erst mit seinem Ruf; ein Erbe trägt sie vom Erscheinen an.
+
+**Auslegung des Auftrags, Vorschläge.** Vorgegeben war: Boss 1 gibt seine Aura an Boss 2 weiter, Boss 2 beide an Boss 3, Boss 3 an Boss 4; und der Expertenmodus hat jede Nacht und einen eigenen Gradzähler. Offen waren die Bedingungen, die ich so gewählt habe: (1) Der Expertenmodus
+wird je Klasse und Nachtart freigeschaltet, mit dem ersten Sieg im Grundmodus; die Schwelle ist `CONFIG.grade.expertFrom`. (2) Der Erbe bekommt die geerbten Auren nicht selbst, genau wie er seine eigene nicht bekommt (ein Träger ist ausgenommen); „ausgestattet“ heißt hier: Er strahlt sie aus.
+(3) Der Grad wirkt im Expertenmodus wie im Grundmodus; es gibt keine weitere Verschärfung. Die Lore kennt weder die Auren noch den Expertenmodus.
+
+**Statistik.** Nächte im Expertenmodus stehen im Protokoll (`RunRecord.expert`, Statistik-Fassung 3), zählen aber in der Auswertung und in der Sammelstelle **noch nicht** mit: Ihr Grad ist ein anderer als der der Nachtart, und die Tabelle der Sammelstelle kennt keine Spalte dafür. Das ist der nächste Schritt (Spalte und eigene Seite).
+
+**Messlauf.** `__messlauf.start({ nacht: 'rotnacht', experte: true })` spielt im Expertenmodus; er muss nicht freigeschaltet sein, und die Messung verändert den Spielstand nicht. Jedes Ergebnis trägt `experte`.
 
 **Messlauf.** `__messlauf.start({ nacht: 'blaunacht', grad: 3 })` spielt alle Nächte der Messung im Grad 3; der Grad muss nicht freigeschaltet sein und verändert den echten Spielstand nicht. Jedes Ergebnis trägt den Grad (`grad`).
 
@@ -372,7 +401,7 @@ einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); 
 
 Jeder der vier Bosse hat eine **Aura**: Von seinem Erscheinen an (beim Krähenkönig mit seinem Ruf) betrifft sie **jeden anderen Gegner der ganzen Karte**, auch die später entstehenden und die anderen Bosse, **solange er lebt**.
 Mit seinem Fall ist sie vorbei, und eine Meldung sagt es. Der Boss selbst bleibt von seiner eigenen Aura ausgenommen. Die vier Auren liegen in einem festen Satz von Faktoren (`Auren` in `src/game/auren.ts`); jeder Boss setzt seine in jedem Bild neu,
-mit sich als Träger, solange er lebt. Im Kampf entsteht nichts Neues.
+mit sich als Träger, solange er lebt. Im Kampf entsteht nichts Neues. Im [Expertenmodus](#expertenmodus) erbt der nächste Boss die Aura eines gefallenen Bosses (`Auren.inherit`).
 
 | Boss | Aura (Zahlen in `config.ts`) | Wirkung | Wo sie wirkt |
 | ---- | ---------------------------- | ------- | ------------ |
@@ -431,7 +460,7 @@ Jede Nacht, die endet, hinterlässt einen kleinen Datensatz (`RunRecord` in `src
 zufällige Kennung, der Zeitpunkt und die Fassung des Spiels (im Dev-Modus mit Endung `-dev`). Es gibt keinen Namen und keine Angabe zur Person. `Game.recordNight` schreibt ihn beim Ende der Nacht.
 Ein Lauf, den man vor `CONFIG.items.shop.minNightSeconds` (60 Sekunden) abbricht, fehlt, so wie er für den Händler nicht als gespielte Nacht zählt.
 
-- **Speicher.** Das Protokoll liegt unter dem Schlüssel `dao-survivor.statistik` (`localStorage`) als JSON mit Versionsnummer (`STATISTIK_VERSION`, jetzt 2: Fassung 1 kannte weder Nachtart noch Grad, `parseRun` hebt solche Einträge an), hinter
+- **Speicher.** Das Protokoll liegt unter dem Schlüssel `dao-survivor.statistik` (`localStorage`) als JSON mit Versionsnummer (`STATISTIK_VERSION`, jetzt 3: Fassung 1 kannte weder Nachtart noch Grad, Fassung 2 keinen Expertenmodus (`expert`); `parseRun` hebt solche Einträge an), hinter
   `TextStore` wie Spielstand und Einstellungen; eine Desktop-Fassung setzt mit `useStatistikStore` eine Datei an die Stelle. Es ist bewusst vom Spielstand getrennt: Es wächst
   mit jeder Nacht (höchstens `MAX_RUNS` = 2000, die ältesten fallen heraus, etwa 700 KB), würde den Spielstand bei jedem Handel mitschreiben lassen und soll
   „Neues Spiel“ überstehen. Ein unlesbarer Stand beginnt leer; unbrauchbare Einträge werden beim Lesen übersprungen.
@@ -647,7 +676,7 @@ in `Ausruestung` (er ändert Gold, Gegenstände und Angebot in einem Zug), die B
 - *Legendäre Ringe:* Jeder trägt die Evolution einer Fertigkeit seiner Klasse (siehe [Evolutionen](#evolutionen)). Welche, entscheidet der Wurf; Angriffe, die in
   der laufenden Nacht schon Rang 3 erreicht haben, werden dreimal so häufig gewürfelt (`CONFIG.skills.evolution.lootRank` und `lootWeight`), eine Hilfe und kein Zwang.
 
-**Speicherung.** Die Gegenstände liegen im selben Spielstand wie das Gold (Feld `items`; `src/game/ausruestung.ts`), Fassung 9 (neu: Ein Gegenstand kann zum Verkauf markiert sein, Feld `forSale` am Gegenstand; ältere Gegenstände sind unmarkiert); Fassung 8: die Grade der Nächte im Feld `grades`, siehe [Grade der Nächte](#grade-der-nächte); ältere Stände bekommen leere Grade; Fassung 7: ein legendärer Ring trägt die Evolution einer Fertigkeit; Ringe aus Fassung 6 bekommen beim Lesen eine, ohne dass etwas verloren geht, und
+**Speicherung.** Die Gegenstände liegen im selben Spielstand wie das Gold (Feld `items`; `src/game/ausruestung.ts`), Fassung 10 (neu: Die Grade zählen je Klasse, dazu der Zähler des Expertenmodus, Feld `expert`; ältere Stände geben ihre gemeinsamen Grade an die drei Klassen, die es bis dahin gab, siehe [Grade der Nächte](#grade-der-nächte)); Fassung 9 (Ein Gegenstand kann zum Verkauf markiert sein, Feld `forSale` am Gegenstand; ältere Gegenstände sind unmarkiert); Fassung 8: die Grade der Nächte im Feld `grades`, siehe [Grade der Nächte](#grade-der-nächte); ältere Stände bekommen leere Grade; Fassung 7: ein legendärer Ring trägt die Evolution einer Fertigkeit; Ringe aus Fassung 6 bekommen beim Lesen eine, ohne dass etwas verloren geht, und
 die Sicherung aus Fassung 6 bleibt dabei unberührt; Fassung 6 erstattete die Ränge der entfallenen Steigerungen als Gold und legte den alten Stand als Sicherung bereit, siehe [Gold](#gold); Fassung 5 brachte den Stand des Händlers mit Angebot, Rückkauf und Zähler der Erneuerungen, Fassung 4 die Truhe,
 Fassung 3 den Pech-Schutz). Ältere Stände (Fassung 1 bis 8) werden Schritt für Schritt gehoben; Gold und Gegenstände bleiben unverändert. Was im Spielstand nicht zum Spiel passt (unbekannter Platz oder
 Name, unmögliche Eigenschaft), wird beim Lesen verworfen, Werte außerhalb des heutigen Bereichs rücken an dessen Rand.

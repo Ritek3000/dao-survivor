@@ -24,7 +24,7 @@ import { LagerView } from '../ui/lagerView';
 import { Menus, type MenuCommand } from '../ui/menus';
 import { Arsenal, type CombatTraits } from './arsenal';
 import { Ausruestung } from './ausruestung';
-import { Auren } from './auren';
+import { Auren, type AuraId } from './auren';
 import { Boerse } from './boerse';
 import { Beute, type LootSettlement } from './beute';
 import { Boss } from './boss';
@@ -38,7 +38,7 @@ import { Dust } from './dust';
 import { Enemies, type Enemy, type EnemyHooks } from './enemies';
 import { CombatEvents } from './events';
 import { Fields } from './fields';
-import { Grade, describeGrade } from './grade';
+import { EXPERT_TEXT, Grade, describeGrade } from './grade';
 import { itemName, RARITIES, RARITY_LABELS, slotLabel, type Item, type Rarity } from './items';
 import { Lager } from './lager';
 import { loadModels, type Models } from './models';
@@ -72,8 +72,36 @@ const percent = (share: number): string => `${Math.round(share * 100)} %`;
 const AURA_TEXT = {
   verschlinger: { begin: `Die Horde hat ${percent(CONFIG.boss.hunger.life - 1)} mehr Leben`, end: 'Die Horde hat wieder ihr altes Leben' },
   stachelboss: { begin: `Die Horde schlägt ${percent(CONFIG.stachelboss.rausch.dealt - 1)} härter zu`, end: 'Die Horde schlägt wieder schwächer zu' },
+  kraehenkoenig: { begin: 'Die Horde rast', end: 'Die Horde wird wieder langsamer' },
   finsterlaeufer: { begin: `Die Horde erleidet ${percent(1 - CONFIG.finsterlaeufer.panzer.taken)} weniger Schaden`, end: 'Der Panzer der Horde fällt ab' },
 };
+
+/** Welche Aura zu welchem Boss gehört (siehe `auren.ts`). */
+const BOSS_AURA: Readonly<Record<BossId, AuraId>> = {
+  verschlinger: 'leben',
+  stachelboss: 'staerke',
+  kraehenkoenig: 'tempo',
+  finsterlaeufer: 'ruestung',
+};
+const AURA_IDS: readonly AuraId[] = ['leben', 'staerke', 'tempo', 'ruestung'];
+
+/** Eine Aura in drei, vier Wörtern, für die Meldung, was ein Boss im Expertenmodus erbt. */
+const AURA_LABEL: Readonly<Record<AuraId, string>> = {
+  leben: `+${percent(CONFIG.boss.hunger.life - 1)} Leben`,
+  staerke: `+${percent(CONFIG.stachelboss.rausch.dealt - 1)} Schaden`,
+  tempo: `Tempo ×${String(CONFIG.kraehenkoenig.ruf.speed).replace('.', ',')}`,
+  ruestung: `−${percent(1 - CONFIG.finsterlaeufer.panzer.taken)} erlittener Schaden`,
+};
+
+/** Der Ring, der sich ausbreitet, wenn ein Boss im Expertenmodus eine geerbte Aura mitbringt: dieselbe Größe und Farbe wie bei seinem Besitzer (`threats.aura`). */
+const AURA_RING: Readonly<Record<AuraId, { radius: number; color?: number }>> = {
+  leben: CONFIG.boss.hunger,
+  staerke: CONFIG.stachelboss.rausch,
+  tempo: { radius: CONFIG.kraehenkoenig.ruf.radius },
+  ruestung: CONFIG.finsterlaeufer.panzer,
+};
+/** Sekunden zwischen der Meldung, dass ein Boss kommt, und der zweiten, was er geerbt hat (die erste Meldung steht gut 3 Sekunden im Bild). */
+const HERITAGE_DELAY_SECONDS = 3.8;
 
 /**
  * 'loading' = Modelle werden geladen, 'title' = Startbildschirm, 'select' = Klassenwahl vor der Nacht, 'start' = Wahl des Startangriffs, 'night' = Wahl der Nachtart,
@@ -212,8 +240,19 @@ export class Game {
   private readonly grade = new Grade();
   /** Der gewählte Grad je Nachtart, solange die Nachtart gewählt wird (Phase 'night'); jede Wahl beginnt beim höchsten freien Grad. */
   private readonly chosenGrade = new Map<NightId, number>();
+  /**
+   * Ob der Expertenmodus gewählt ist, je Nachtart, solange die Nachtart gewählt wird (Phase 'night'). Er bleibt zwischen zwei Wahlen stehen, solange er
+   * für die Klasse offen ist (`Grade.expertOpen`); wechselt man den Modus, beginnt die Wahl des Grades im neuen Modus wieder beim höchsten freien.
+   */
+  private readonly chosenExpert = new Map<NightId, boolean>();
   /** Der Grad der laufenden (oder zuletzt gespielten) Nacht. */
   private runGrade = 0;
+  /** Läuft die laufende (oder zuletzt gespielte) Nacht im Expertenmodus? Dann geben die Bosse ihre Auren weiter (`passAuras`). */
+  private runExpert = false;
+  /** Die vier Bosse in der Reihenfolge ihres Erscheinens in dieser Nacht (`bossSequence`); `passAuras` läuft sie in jedem Bild ab, darum liegen sie fertig da. */
+  private bossesInOrder: { id: BossId; name: string; boss: BossLike }[] = [];
+  /** Meldungen, die erst nach einer Pause kommen (die erste steht noch im Bild); nur ein paar je Nacht. */
+  private readonly laterBanners: { text: string; seconds: number }[] = [];
   private selected = 0;
   /** Gold, das in dieser Nacht eingesammelt wurde, schon mit dem Goldfaktor der Figur. */
   private goldRun = 0;
@@ -311,6 +350,11 @@ export class Game {
       this.selected = index;
       this.hud.select(index);
       this.stepGrade(step, index);
+    };
+    this.hud.onExpert = (index, on) => {
+      this.selected = index;
+      this.hud.select(index);
+      this.toggleExpert(index, on);
     };
     this.settings = loadSettings({
       sound: { ...CONFIG.audio.defaults, muted: false },
@@ -441,9 +485,11 @@ export class Game {
     this.stachelboss.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
     this.kraehenkoenig.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
     this.finsterlaeufer.update(dt, this.time, this.player, this.enemies, this.threats, this.world);
+    if (this.runExpert) this.passAuras();
     this.fields.update(dt);
     this.threats.update(dt, this.player, this.zones);
     this.reportBoss();
+    this.updateBanners(dt);
     for (let i = this.segenDue.length - 1; i >= 0; i--) {
       const due = this.segenDue[i];
       if (!due) continue;
@@ -504,20 +550,100 @@ export class Game {
   /** Was die Bosse und der Sog gerade getan haben, als kurze Meldung im Bild. */
   private reportBoss(): void {
     const event = this.boss.consumeEvent();
-    if (event === 'erschienen') this.hud.announce(`${CONFIG.boss.name} kommt · ${AURA_TEXT.verschlinger.begin}`);
-    else if (event === 'verschlingen') this.hud.announce('Das Verschlingen');
+    if (event === 'erschienen') {
+      this.hud.announce(`${CONFIG.boss.name} kommt · ${AURA_TEXT.verschlinger.begin}`);
+      this.announceHeritage('verschlinger');
+    } else if (event === 'verschlingen') this.hud.announce('Das Verschlingen');
     const stachel = this.stachelboss.consumeEvent();
-    if (stachel === 'erschienen') this.hud.announce(`${CONFIG.stachelboss.name} kommt · ${AURA_TEXT.stachelboss.begin}`);
-    else if (stachel === 'rage') this.hud.announce(`${CONFIG.stachelboss.name} gerät in Rage`);
+    if (stachel === 'erschienen') {
+      this.hud.announce(`${CONFIG.stachelboss.name} kommt · ${AURA_TEXT.stachelboss.begin}`);
+      this.announceHeritage('stachelboss');
+    } else if (stachel === 'rage') this.hud.announce(`${CONFIG.stachelboss.name} gerät in Rage`);
     const kraehen = this.kraehenkoenig.consumeEvent();
-    if (kraehen === 'erschienen') this.hud.announce(`${CONFIG.kraehenkoenig.name} kommt`);
-    else if (kraehen === 'ruf') this.hud.announce('Der Krähenruf: Die Horde rast');
+    if (kraehen === 'erschienen') {
+      this.hud.announce(`${CONFIG.kraehenkoenig.name} kommt`);
+      this.announceHeritage('kraehenkoenig');
+    } else if (kraehen === 'ruf') this.hud.announce(`Der Krähenruf: ${AURA_TEXT.kraehenkoenig.begin}`);
     const laeufer = this.finsterlaeufer.consumeEvent();
-    if (laeufer === 'erschienen') this.hud.announce(`${CONFIG.finsterlaeufer.name} kommt · ${AURA_TEXT.finsterlaeufer.begin}`);
-    else if (laeufer === 'graben') this.hud.announce(`${CONFIG.finsterlaeufer.name} gräbt sich ein`);
+    if (laeufer === 'erschienen') {
+      this.hud.announce(`${CONFIG.finsterlaeufer.name} kommt · ${AURA_TEXT.finsterlaeufer.begin}`);
+      this.announceHeritage('finsterlaeufer');
+    } else if (laeufer === 'graben') this.hud.announce(`${CONFIG.finsterlaeufer.name} gräbt sich ein`);
     if (this.threats.quenched > 0) {
       this.threats.quenched = 0;
       this.hud.announce('Die Feuer erlöschen');
+    }
+  }
+
+  /**
+   * Der Expertenmodus: Die Auren wandern von Boss zu Boss. Ist der Besitzer einer Aura gefallen, trägt sie der nächste Boss der Folge, der noch nicht gefallen
+   * ist, und strahlt sie auf alle anderen aus, solange er lebt (`Auren.inherit`). Ist er noch nicht erschienen, wirkt sie nicht, bis er da ist. So trägt der zweite
+   * Boss die Aura des ersten und seine eigene, der dritte die der ersten beiden und seine, der vierte alle. Lebt der Besitzer noch, trägt er sie selbst.
+   * Die Bosse setzen ihre Aura vorher in jedem Bild (`update`); der gefallene Besitzer setzt sie dabei auf „niemand“, darum läuft dies danach.
+   */
+  private passAuras(): void {
+    const order = this.bossesInOrder;
+    for (let place = 0; place < order.length; place++) {
+      const owner = order[place];
+      if (!owner?.boss.slain) continue;
+      let heir: Enemy | null = null;
+      for (let next = place + 1; next < order.length; next++) {
+        const entry = order[next];
+        if (entry && !entry.boss.slain) {
+          heir = entry.boss.enemy;
+          break;
+        }
+      }
+      this.auren.inherit(BOSS_AURA[owner.id], heir);
+    }
+  }
+
+  /** Was beim Fall eines Bosses mit seiner Aura geschieht: Im Grundmodus endet sie; im Expertenmodus geht sie an den nächsten Boss über, wenn noch einer kommt. */
+  private auraEnd(id: BossId, enemy: Enemy): string {
+    const own = AURA_TEXT[id].end;
+    if (!this.runExpert) return own;
+    let carried = 0;
+    for (const aura of AURA_IDS) if (this.auren.of(aura).bearer === enemy) carried++;
+    if (this.hasHeir(id)) return carried > 1 ? 'Seine Auren gehen an den nächsten Boss über' : 'Seine Aura geht an den nächsten Boss über';
+    return carried > 1 ? 'Alle Auren erlöschen' : own;
+  }
+
+  /** Kommt nach dem Boss `id` noch einer der Folge, der nicht gefallen ist? Dann erbt er dessen Auren (`passAuras`). */
+  private hasHeir(id: BossId): boolean {
+    const order = this.bossesInOrder;
+    for (let next = order.findIndex((entry) => entry.id === id) + 1; next > 0 && next < order.length; next++) {
+      if (!order[next]?.boss.slain) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Erscheint im Expertenmodus ein Boss, der Auren geerbt hat, zeigt jede geerbte ihren Ring (wie bei ihrem Besitzer), und eine zweite Meldung nennt sie,
+   * sobald die erste aus dem Bild ist. Die eigene Aura des Bosses meldet schon die erste Meldung.
+   */
+  private announceHeritage(id: BossId): void {
+    if (!this.runExpert) return;
+    const enemy = this.bossesInOrder.find((entry) => entry.id === id)?.boss.enemy;
+    if (!enemy) return;
+    const labels: string[] = [];
+    for (const aura of AURA_IDS) {
+      if (aura === BOSS_AURA[id] || this.auren.of(aura).bearer !== enemy) continue;
+      labels.push(AURA_LABEL[aura]);
+      const ring = AURA_RING[aura];
+      this.threats.aura(enemy.x, enemy.z, ring.radius, ring.color);
+    }
+    if (labels.length > 0) this.laterBanners.push({ text: `Geerbt: ${labels.join(' · ')}`, seconds: HERITAGE_DELAY_SECONDS });
+  }
+
+  /** Zeigt die Meldungen, deren Pause abgelaufen ist (siehe `announceHeritage`). */
+  private updateBanners(dt: number): void {
+    for (let i = this.laterBanners.length - 1; i >= 0; i--) {
+      const banner = this.laterBanners[i];
+      if (!banner) continue;
+      banner.seconds -= dt;
+      if (banner.seconds > 0) continue;
+      this.laterBanners.splice(i, 1);
+      this.hud.announce(banner.text);
     }
   }
 
@@ -605,7 +731,7 @@ export class Game {
       const chest = this.chestFalls('verschlinger', enemy.x, enemy.z);
       // Erst stürzt er, dann antwortet die Höhere Macht.
       this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-      this.hud.announce(`${name} fällt · ${AURA_TEXT.verschlinger.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
+      this.hud.announce(`${name} fällt · ${this.auraEnd('verschlinger', enemy)}${chest ? ' · Eine Kiste springt auf' : ''}`);
     },
     cast: (enemy, x, z) => {
       const cast = enemy.type.cast;
@@ -648,7 +774,7 @@ export class Game {
     this.stachelboss.fall(this.time);
     const chest = this.chestFalls('stachelboss', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt · ${AURA_TEXT.stachelboss.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
+    this.hud.announce(`${name} fällt · ${this.auraEnd('stachelboss', enemy)}${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /**
@@ -671,7 +797,7 @@ export class Game {
     this.kraehenkoenig.fall(this.time);
     const chest = this.chestFalls('kraehenkoenig', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt · Die Horde wird wieder langsamer${chest ? ' · Eine Kiste springt auf' : ''}`);
+    this.hud.announce(`${name} fällt · ${this.auraEnd('kraehenkoenig', enemy)}${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /**
@@ -695,7 +821,7 @@ export class Game {
     this.finsterlaeufer.fall(this.threats, this.time);
     const chest = this.chestFalls('finsterlaeufer', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt · ${AURA_TEXT.finsterlaeufer.end}${chest ? ' · Eine Kiste springt auf' : ''}`);
+    this.hud.announce(`${name} fällt · ${this.auraEnd('finsterlaeufer', enemy)}${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /** Legt einen gefallenen Gegenstand hin; ist kein Platz am Boden, geht er gleich in den Beutel. */
@@ -1028,7 +1154,7 @@ export class Game {
     const lost: string[] = [];
     if (this.boerse.gold > 0) lost.push(`${this.boerse.gold} Gold`);
     if (items > 0) lost.push(`${items} ${items === 1 ? 'Gegenstand' : 'Gegenstände'}`);
-    const nights = NIGHTS.filter((night) => this.grade.cleared(night.id) >= 0).length;
+    const nights = this.grade.nightsCleared();
     if (nights > 0) lost.push(`die Grade von ${nights} ${nights === 1 ? 'Nachtart' : 'Nachtarten'}`);
     this.confirming = 'new';
     this.menus.showConfirm({
@@ -1130,7 +1256,13 @@ export class Game {
     this.selected = Math.max(0, NIGHTS.findIndex((night) => night.id === this.lastNight));
     this.grade.refresh();
     this.chosenGrade.clear();
-    for (const night of NIGHTS) this.chosenGrade.set(night.id, this.grade.highest(night.id));
+    const classId = this.gradeClass;
+    for (const night of NIGHTS) {
+      // Der Expertenmodus bleibt gewählt, solange er für diese Klasse offen ist; sonst (andere Klasse, neues Spiel) beginnt die Nachtart im Grundmodus.
+      const expert = this.chosenExpert.get(night.id) === true && this.grade.expertOpen(classId, night.id);
+      this.chosenExpert.set(night.id, expert);
+      this.chosenGrade.set(night.id, this.grade.highest(classId, night.id, expert));
+    }
     this.hud.showChoice(
       'Was für eine Nacht?',
       'Schwerere Nächte zahlen besser',
@@ -1144,36 +1276,72 @@ export class Game {
       this.selected,
     );
     this.hud.setChoiceKeys(
-      `1 bis ${NIGHTS.length} oder Pfeiltasten und Enter: Nacht beginnen · Pfeil hoch und runter oder + und −: Grad · Esc: zurück zum Startangriff`,
+      `1 bis ${NIGHTS.length} oder Pfeiltasten und Enter: Nacht beginnen · Pfeil hoch und runter oder + und −: Grad · E: Experte · Esc: zurück zum Startangriff`,
     );
     audio.play('auswahl');
   }
 
-  /** Der Gradzähler auf der Karte einer Nachtart; `undefined`, solange man sie nie geschafft hat (dann gibt es nur Grad 0). */
+  /** Die Klasse, deren Grade die Wahl der Nachtart zeigt (jede Klasse schaltet sie selbst frei, siehe `grade.ts`). */
+  private get gradeClass(): ClassId {
+    return (this.pendingClass ?? this.playerClass).id;
+  }
+
+  /** Ist für die Nachtart der Expertenmodus gewählt und für die Klasse offen? */
+  private expertOn(id: NightId): boolean {
+    return this.chosenExpert.get(id) === true && this.grade.expertOpen(this.gradeClass, id);
+  }
+
+  /**
+   * Der Gradzähler auf der Karte einer Nachtart; `undefined`, solange die Klasse sie nie geschafft hat (dann gibt es nur Grad 0). Ist der Expertenmodus
+   * offen, steht über dem Zähler ein Schalter, und der Zähler zeigt den Grad des gewählten Modus.
+   */
   private gradeCard(id: NightId): ChoiceGrade | undefined {
-    const cleared = this.grade.cleared(id);
-    if (cleared < 0) return undefined;
+    const classId = this.gradeClass;
+    const normal = this.grade.cleared(classId, id);
+    if (normal < 0) return undefined;
+    const open = this.grade.expertOpen(classId, id);
+    const expert = this.expertOn(id);
+    const cleared = expert ? this.grade.cleared(classId, id, true) : normal;
+    const done = expert ? 'Als Experte geschafft bis Grad' : 'Geschafft bis Grad';
     const value = this.chosenGrade.get(id) ?? 0;
     return {
       value,
-      max: this.grade.highest(id),
+      max: this.grade.highest(classId, id, expert),
       effect: describeGrade(value),
-      cleared: `Geschafft bis Grad ${cleared}`,
+      cleared: cleared >= 0 ? `${done} ${cleared}` : 'Als Experte noch nicht geschafft',
+      expert: open ? { on: expert, text: EXPERT_TEXT } : undefined,
     };
   }
 
   /**
-   * Stellt den Grad einer Nachtart um `step` ein, nie unter 0 und nie über den geschafften Grad plus 1. `index` ist die Karte der Nachtart;
+   * Stellt den Grad einer Nachtart um `step` ein, nie unter 0 und nie über den geschafften Grad plus 1 (im gewählten Modus). `index` ist die Karte der Nachtart;
    * ohne Angabe gilt die gewählte (Pfeiltasten).
    */
   private stepGrade(step: number, index = this.selected): void {
     if (this.phase !== 'night') return;
     const night = NIGHTS[index];
-    if (!night || this.grade.cleared(night.id) < 0) return;
+    if (!night || this.grade.cleared(this.gradeClass, night.id) < 0) return;
     const before = this.chosenGrade.get(night.id) ?? 0;
-    const after = Math.min(this.grade.highest(night.id), Math.max(0, before + step));
+    const after = Math.min(this.grade.highest(this.gradeClass, night.id, this.expertOn(night.id)), Math.max(0, before + step));
     if (after === before) return;
     this.chosenGrade.set(night.id, after);
+    const card = this.gradeCard(night.id);
+    if (card) this.hud.setGrade(index, card);
+    audio.play('auswahl');
+  }
+
+  /**
+   * Schaltet den Expertenmodus der Nachtart auf Karte `index` um (mit `on`: ein oder aus), sobald er für die Klasse offen ist. Der Zähler zeigt dann den
+   * höchsten freien Grad des neuen Modus; was man im anderen Modus eingestellt hatte, gilt nicht mit.
+   */
+  private toggleExpert(index = this.selected, on?: boolean): void {
+    if (this.phase !== 'night') return;
+    const night = NIGHTS[index];
+    if (!night || !this.grade.expertOpen(this.gradeClass, night.id)) return;
+    const next = on ?? !this.expertOn(night.id);
+    if (next === this.expertOn(night.id)) return;
+    this.chosenExpert.set(night.id, next);
+    this.chosenGrade.set(night.id, this.grade.highest(this.gradeClass, night.id, next));
     const card = this.gradeCard(night.id);
     if (card) this.hud.setGrade(index, card);
     audio.play('auswahl');
@@ -1184,9 +1352,12 @@ export class Game {
     startWeapon: string = playerClass.weapons[0] ?? '',
     night: NightDef = USUAL_NIGHT,
     grade = 0,
+    expert = false,
   ): void {
     this.night = night;
     this.runGrade = grade;
+    this.runExpert = expert;
+    this.laterBanners.length = 0;
     const rules = rulesAt(night, grade);
     this.runSeed = this.nextSeed ?? newRunSeed();
     this.nextSeed = null;
@@ -1235,6 +1406,7 @@ export class Game {
     this.threats.reset();
     // Die vier Bosse kommen in einer Reihenfolge, die der Seed bestimmt; der Platz legt Zeitpunkt und Leben fest, der Schaden hängt nur an der Bossart.
     this.bossSequence = bossOrder(this.runSeed);
+    this.bossesInOrder = this.bossSequence.flatMap((id) => this.bosses.find((entry) => entry.id === id) ?? []);
     this.bossPlan = bossPlans(this.runSeed);
     this.boss.reset(this.bossPlan.verschlinger, rules.bossHp);
     this.stachelboss.reset(this.bossPlan.stachelboss, rules.bossHp, this.runSeed);
@@ -1249,17 +1421,18 @@ export class Game {
     this.refreshHud();
     this.phase = 'playing';
     audio.play('abendglocke');
-    // Eine besondere Nacht oder ein höherer Grad nennt sich: im Bild kurz und über der Uhr, solange die Nacht dauert.
+    // Eine besondere Nacht, der Expertenmodus oder ein höherer Grad nennt sich: im Bild kurz und über der Uhr, solange die Nacht dauert.
     const title = this.nightTitle();
     this.hud.setNightName(title === '' ? null : title);
     if (title !== '') this.hud.announce(title);
   }
 
-  /** Wie sich die laufende Nacht nennt: „Rotnacht · Grad 2“; leer für die gewöhnliche Nacht im Grad 0. */
+  /** Wie sich die laufende Nacht nennt: „Rotnacht · Experte · Grad 2“; leer für die gewöhnliche Nacht im Grundmodus und im Grad 0. */
   private nightTitle(): string {
     const grade = this.runGrade > 0 ? ` · Grad ${this.runGrade}` : '';
-    if (this.night === USUAL_NIGHT && grade === '') return '';
-    return `${this.night.name}${grade}`;
+    const expert = this.runExpert ? ' · Experte' : '';
+    if (this.night === USUAL_NIGHT && grade === '' && expert === '') return '';
+    return `${this.night.name}${expert}${grade}`;
   }
 
   /** Überträgt, was Klasse und Segen an den Feuerschalen ändern. */
@@ -1452,6 +1625,7 @@ export class Game {
     if (this.phase === 'night') {
       if (this.input.wasPressed('up') || this.input.wasPressed('gradeUp')) this.stepGrade(1);
       if (this.input.wasPressed('down') || this.input.wasPressed('gradeDown')) this.stepGrade(-1);
+      if (this.input.wasPressed('expert')) this.toggleExpert();
     }
     if (this.phase === 'levelup') {
       if (this.input.wasPressed('reroll')) {
@@ -1533,7 +1707,7 @@ export class Game {
       this.lastNight = night.id;
       this.pendingClass = null;
       this.hud.hideChoice();
-      this.startRun(playerClass, this.pendingStart, night, this.chosenGrade.get(night.id) ?? 0);
+      this.startRun(playerClass, this.pendingStart, night, this.chosenGrade.get(night.id) ?? 0, this.chosenExpert.get(night.id) === true);
       return;
     }
 
@@ -1573,8 +1747,12 @@ export class Game {
     const nightName = title === '' ? '' : ` · ${title}`;
     const stats = `${className(this.playerClass)}${nightName} · Überlebt: ${formatTime(survived)} · Stufe ${this.progression.level} · Erschlagen: ${this.enemies.kills}`;
     this.recordNight(outcome, survived);
-    // Nur der Sonnenaufgang zählt als geschafft; wer fällt oder abbricht, behält den Grad, den er schon hat.
-    const unlocked = won && this.grade.record(this.night.id, this.runGrade) ? this.grade.highest(this.night.id) : null;
+    // Nur der Sonnenaufgang zählt als geschafft; wer fällt oder abbricht, behält den Grad, den er schon hat. Jede Klasse zählt für sich, und der
+    // Expertenmodus hat seinen eigenen Zähler.
+    const classId = this.playerClass.id;
+    const expertWasOpen = this.grade.expertOpen(classId, this.night.id);
+    const unlocked = won && this.grade.record(classId, this.night.id, this.runGrade, this.runExpert) ? this.grade.highest(classId, this.night.id, this.runExpert) : null;
+    const expertOpens = won && !this.runExpert && !expertWasOpen && this.grade.expertOpen(classId, this.night.id);
     this.hud.setEndSeed(formatSeed(this.runSeed));
     const loot = this.settleLoot();
     const gold = this.settle(won, survived, loot.gold);
@@ -1592,7 +1770,9 @@ export class Game {
         .map((id) => this.bosses.find((entry) => entry.id === id))
         .map((entry) => (entry ? this.bossFate(entry.name, entry.boss) : ''))
         .join('');
-      const unlock = unlocked === null ? '' : ` Freigeschaltet: ${this.night.name}, Grad ${unlocked}.`;
+      const unlock =
+        (unlocked === null ? '' : ` Freigeschaltet: ${this.night.name}${this.runExpert ? ' als Experte' : ''}, Grad ${unlocked}.`) +
+        (expertOpens ? ' Der Expertenmodus dieser Nachtart steht nun offen.' : '');
       this.hud.showEnd('Sor geht auf', `Du hast die Nacht vor der Mauer überstanden.${fate}${unlock}`, stats, gold, lines);
     } else {
       this.player.die();
@@ -1628,6 +1808,7 @@ export class Game {
       classId: this.playerClass.id,
       night: this.night.id,
       grade: this.runGrade,
+      expert: this.runExpert,
       outcome,
       seconds: Math.round(survived),
       level: this.progression.level,
