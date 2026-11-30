@@ -68,7 +68,6 @@ interface Internals {
     slain: boolean;
     slainAt: number;
     enemy: Enemy | null;
-    calls: number;
     clawHits: number;
     lane: { active: boolean; x: number; z: number; heading: number };
     kraehen: { hits: number };
@@ -166,11 +165,10 @@ export interface NightResult {
   stachelbossFall: number;
   stachelbossSchaden: number;
   festgesetzt: number;
-  /** Was aus dem Krähenkönig wurde (wie `boss`), die Sekunde seines Falls, der Schaden, den er der Figur zufügte, wie oft er rief und wie oft Hieb und Welle trafen. */
+  /** Was aus dem Krähenkönig wurde (wie `boss`), die Sekunde seines Falls, der Schaden, den er der Figur zufügte, und wie oft Hieb und Welle trafen. */
   kraehenkoenig: string;
   kraehenkoenigFall: number;
   kraehenkoenigSchaden: number;
-  kraehenkoenigRufe: number;
   kraehenkoenigHiebe: number;
   kraehenkoenigWellen: number;
   /** Die Segen, die in dieser Nacht gewählt wurden. */
@@ -341,7 +339,6 @@ async function playNight(
     kraehenkoenig: 'nicht erschienen',
     kraehenkoenigFall: 0,
     kraehenkoenigSchaden: 0,
-    kraehenkoenigRufe: 0,
     kraehenkoenigHiebe: 0,
     kraehenkoenigWellen: 0,
     segen: [],
@@ -486,7 +483,6 @@ async function playNight(
   result.festgesetzt = g.stachelboss.quills.roots;
   result.kraehenkoenig = g.kraehenkoenig.slain ? 'erschlagen' : g.kraehenkoenig.appeared ? 'überlebt' : 'nicht erschienen';
   result.kraehenkoenigFall = g.kraehenkoenig.slain ? Math.round(g.kraehenkoenig.slainAt) : 0;
-  result.kraehenkoenigRufe = g.kraehenkoenig.calls;
   result.kraehenkoenigHiebe = g.kraehenkoenig.clawHits;
   result.kraehenkoenigWellen = g.kraehenkoenig.kraehen.hits;
   result.segen = g.progression.blessed.map((segen) => segen.name);

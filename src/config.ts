@@ -481,10 +481,10 @@ export const CONFIG = {
   },
   /**
    * Der Krähenkönig: ein Zwischenboss in Minute 8 (Sekunde 480), zwischen dem Stachelträger (300) und dem Verschlinger (660). Er ist ein Nahkämpfer
-   * mit drei Angriffen: dem Krallenhieb, der Krähenwelle (ein Schwarm, der in einer angekündigten Bahn auf die Figur zurast) und dem Krähenruf, der
-   * jeden anderen Gegner um ihn herum zeitweise schneller macht. **Name und alle Zahlen sind Vorschläge und Startwerte**; die Lore kennt dieses
-   * Wesen nicht. Vorgegeben waren nur die Angriffe: Hieb alle 0,9 s mit 15 Schaden; Welle alle 4 s mit 30 Schaden in 1,7 s; Ruf alle 8 s,
-   * 25 m weit, Tempo +100 % für 5 s. Leben und Beute sind geschätzt.
+   * mit zwei Angriffen: dem Krallenhieb und der Krähenwelle (ein Schwarm, der in einer angekündigten Bahn auf die Figur zurast); dazu kommt der
+   * Krähenruf als Aura, die jeden anderen Gegner der Karte schneller macht, solange er lebt. **Name und alle Zahlen sind Vorschläge und Startwerte**;
+   * die Lore kennt dieses Wesen nicht. Vorgegeben waren: Hieb alle 0,9 s mit 15 Schaden; Welle alle 4 s mit 30 Schaden in 1,7 s; Ruf (zuerst alle 8 s,
+   * 25 m weit, Tempo +100 % für 5 s, dann auf Wunsch eine kartenweite Aura bis zu seinem Fall). Leben und Beute sind geschätzt.
    */
   kraehenkoenig: {
     name: 'Der Krähenkönig',
@@ -541,11 +541,12 @@ export const CONFIG = {
       radius: 0.7,
     },
     /**
-     * Krähenruf: Alle `cooldown` Sekunden (vom Beginn an gezählt) ruft er, die Animation „Kraehenruf“ dauert `seconds` Sekunden, und in der Sekunde
-     * `callAt` erschallt der Ruf: Jeder andere Gegner (auch die anderen Bosse) im Umkreis von `radius` Metern läuft `duration` Sekunden lang `speed`-mal so
-     * schnell (2 = 100 % schneller; ein zweiter Ruf setzt die Zeit nur zurück). Der Krähenkönig selbst wird nicht schneller.
+     * Krähenruf, eine Aura: Gleich nach dem Erscheinen ruft er einmal (die Animation „Kraehenruf“ dauert `seconds` Sekunden, in der Sekunde `callAt`
+     * erschallt der Ruf). Von da an läuft jeder andere Gegner der ganzen Karte (auch die anderen Bosse, auch die später entstehenden) `speed`-mal so
+     * schnell (2 = 100 % schneller), solange der Krähenkönig lebt; mit seinem Fall ist es vorbei. Er selbst wird nicht schneller. `radius` ist nur das
+     * Bild: der rote Ring, der sich beim Ruf ausbreitet.
      */
-    ruf: { cooldown: 8, seconds: 1.8, callAt: 0.72, radius: 25, speed: 2, duration: 5 },
+    ruf: { seconds: 1.8, callAt: 0.72, radius: 25, speed: 2 },
   },
   /**
    * Gold: Münzen aus Gegnern, Sold für die überlebte Zeit und die Siegprämie. Es bezahlt zwischen den Nächten beim Händler
