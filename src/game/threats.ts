@@ -22,6 +22,8 @@ const WARNING = 0xff9a45;
 const WARNING_SOFT = 0xb85a22;
 /** Der Krähenruf glüht in der Farbe, in der die angetriebene Horde schimmert (`enemies.ts`: `HASTED`). */
 const CALL = 0xff6a42;
+/** Sekunden, in denen sich der Ring beim Beginn einer Aura ausbreitet; der Krähenruf gibt seine eigene Zeit an. */
+const AURA_RING_SECONDS = 0.7;
 /** Das Gift des Finsterläufers: ein giftiges Grün für den Kegel am Boden, ein dunkleres für den Dunst, ein helleres für die Funken darin. */
 const POISON = 0x3fd07a;
 const POISON_SOFT = 0x1b6b3a;
@@ -174,13 +176,19 @@ export class Threats {
   }
 
   /**
-   * Der Krähenruf des Krähenkönigs: Ein glühender Ring und eine Welle aus Staub laufen in `seconds` Sekunden von (x, z) bis `radius` Meter nach außen.
-   * Der Ring ist nur das Bild des Rufs (die Aura wirkt auf die ganze Karte, siehe `Enemies.rush`) und tut der Figur nichts.
+   * Der Krähenruf des Krähenkönigs, ebenso der Beginn der Auren der anderen Bosse (`color` ist dann die Farbe der Aura): Ein glühender Ring und eine Welle aus
+   * Staub laufen in `seconds` Sekunden von (x, z) bis `radius` Meter nach außen. Der Ring ist nur das Bild (die Auren wirken auf die ganze Karte, siehe
+   * `Auren`) und tut der Figur nichts.
    */
-  call(x: number, z: number, radius: number, seconds: number): void {
+  call(x: number, z: number, radius: number, seconds: number, color = CALL): void {
     const front = Math.max(1, radius - 1.4);
-    this.strips.spawn({ look: 'ring', x, z, inner: 0.6, outer: 1.4, innerTo: front, outerTo: radius, y: 0.12, color: CALL, opacity: 0.75, life: seconds });
+    this.strips.spawn({ look: 'ring', x, z, inner: 0.6, outer: 1.4, innerTo: front, outerTo: radius, y: 0.12, color, opacity: 0.75, life: seconds });
     this.strips.spawn({ look: 'dustring', x, z, inner: 0.4, outer: 2.5, innerTo: radius * 0.7, outerTo: radius, color: DARK_DUST, opacity: 0.9, life: seconds });
+  }
+
+  /** Der Beginn der Aura eines Bosses (Verschlinger, Stachelträger, Finsterläufer): der Ring des Krähenrufs in der Farbe der Aura. */
+  aura(x: number, z: number, radius: number, color: number): void {
+    this.call(x, z, radius, AURA_RING_SECONDS, color);
   }
 
   /** Risse im Boden um die Füße der Figur, solange Stacheln sie festhalten. */

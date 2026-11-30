@@ -413,11 +413,19 @@ export const CONFIG = {
     verschlingen: { belowHp: 0.5, radius: 10, seconds: 8, cooldown: 22 },
     /** Auf diesen Anteil seines Tempos lässt er sich höchstens bremsen, wie stark die Verlangsamung auch ist. Festhalten lässt er sich nicht. */
     slowFloor: 0.7,
+    /**
+     * Hunger, seine Aura: Solange er lebt, hat jeder andere Gegner der ganzen Karte `life`-mal so viel Leben (1,5 = 50 % mehr). Das gilt auch für die, die schon da
+     * sind (ihr Leben wird mit dem Beginn der Aura umgerechnet, ein halb Erschlagener bleibt halb erschlagen), für die später entstehenden und für die anderen
+     * Bosse; er selbst bekommt es nicht. Mit seinem Fall ist es vorbei (`Auren`, `Enemies.syncLife`). Sie beginnt, wenn er erscheint. `radius` und `color`
+     * sind nur das Bild: der Ring, der sich dabei ausbreitet, und die Farbe, in der die Horde schimmert. **Name und Zahlen sind Vorschläge**; die Lore kennt
+     * diese Aura nicht.
+     */
+    hunger: { life: 1.5, radius: 25, color: 0x7bd96a },
   },
   /**
    * Der Stachelträger: einer der vier Bosse (Platz und Leben bestimmt die Bossfolge), der die Spielfigur aus der Ferne bedrängt. Er wirft Stacheln aus
    * seinem Rücken und schüttelt ab und zu eine Salve auf eine angekündigte Fläche, deren Stacheln die Figur am Boden festsetzen. Eine Aura schützt
-   * ihn zeitweise vor Schaden von außen. Unter 30 % seines Lebens gerät er in Rage. **Namen und alle Zahlen sind Vorschläge und Startwerte** für den Messlauf (`__messlauf`); die Lore
+   * ihn zeitweise vor Schaden von außen (`aura`); eine zweite, der Kampfrausch (`rausch`), macht jeden anderen Gegner der Karte gefährlicher. Unter 30 % seines Lebens gerät er in Rage. **Namen und alle Zahlen sind Vorschläge und Startwerte** für den Messlauf (`__messlauf`); die Lore
    * kennt dieses Wesen nicht (siehe PR zu v0.23.0).
    */
   stachelboss: {
@@ -489,6 +497,13 @@ export const CONFIG = {
      * Figur bis auf 2,2 m heran: Wer ihm im Nahkampf an den Füßen steht, ist in der Aura. Die Rage ändert sie nicht.
      */
     aura: { first: 3, interval: 6, duration: 3, radius: 5, outside: 0.10 },
+    /**
+     * Kampfrausch, seine zweite Aura (die erste oben schützt nur ihn): Solange er lebt, richtet jeder andere Gegner der ganzen Karte `dealt`-mal so viel Schaden an
+     * (1,25 = 25 % mehr; gilt für Berührung, Hieb, Zauber, Geschosse und die Angriffe der anderen Bosse, nicht für die Finsternis). Er selbst schlägt nicht härter zu.
+     * Mit seinem Fall ist es vorbei (`Auren`, `Player.hurt`). Sie beginnt, wenn er erscheint. `radius` und `color` sind nur das Bild (Ring und Farbe der Horde).
+     * **Name und Zahlen sind Vorschläge**; die Lore kennt diese Aura nicht.
+     */
+    rausch: { dealt: 1.25, radius: 25, color: 0xe04aa0 },
   },
   /**
    * Der Krähenkönig: einer der vier Bosse (Platz und Leben bestimmt die Bossfolge). Er ist ein Nahkämpfer
@@ -640,6 +655,12 @@ export const CONFIG = {
      * Sekunde bei vollem Tempo. Das ist nur das Bild; die Spur selbst bleibt glatt, und der Trefferkreis hängt nicht daran.
      */
     schlaengeln: { wave: 0.5, waveLength: 7, waveSpeed: 0.7 },
+    /**
+     * Panzer, seine Aura: Solange er lebt, erleidet jeder andere Gegner der ganzen Karte nur `taken`-mal so viel Schaden (0,75 = 25 % weniger; gilt für jeden Treffer
+     * und jeden Schaden über Zeit, auch bei den anderen Bossen), er selbst nicht. Mit seinem Fall ist es vorbei (`Auren`, `Enemies.damage`). Sie beginnt, wenn
+     * er erscheint. `radius` und `color` sind nur das Bild (Ring und Farbe der Horde). **Name und Zahlen sind Vorschläge**; die Lore kennt diese Aura nicht.
+     */
+    panzer: { taken: 0.75, radius: 25, color: 0xc9a85a },
   },
   /**
    * Gold: Münzen aus Gegnern, Sold für die überlebte Zeit und die Siegprämie. Es bezahlt zwischen den Nächten beim Händler

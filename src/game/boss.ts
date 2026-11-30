@@ -7,6 +7,7 @@
  *   Ansturm          er kündigt eine Bahn an und rennt sie entlang
  *   Schwarzer Sog    rund um ihn; verstaubt und löscht jede Feuerschale in der Fläche
  *   Das Verschlingen ist er angeschlagen, hüllt er sich zeitweise in Finsternis, die ihm folgt
+ *   Hunger           seine Aura, kein Angriff: Von seinem Erscheinen an hat jeder andere Gegner der Karte die Hälfte mehr Leben, solange er lebt (`Auren`)
  * Die beiden Zauber stammen aus der Vorlage (Domäne Finsternis). Alles kündigt sich am Boden an.
  */
 import * as THREE from 'three';
@@ -159,9 +160,11 @@ export class Boss {
     world: World,
     random: Random,
   ): void {
-    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies, random);
+    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies, threats, random);
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
+    // Seine Aura, der Hunger: Solange er lebt, haben alle anderen mehr Leben. Fällt er (`enemy` ist dann leer), ist es vorbei.
+    enemies.auren.set('leben', enemy, BOSS.hunger.life);
     if (enemy) {
       // Ihn hält nichts fest; verlangsamen lässt er sich, aber nur bis `CONFIG.boss.slowFloor`.
       clearStatus(enemy.status, 'hold');
@@ -170,7 +173,7 @@ export class Boss {
       this.sogIn -= dt;
       this.breath -= dt;
       this.updateEngulf(dt, enemy);
-      this.act(dt, enemy, player, threats, world, enemies.rush);
+      this.act(dt, enemy, player, threats, world, enemies.auren.factor('tempo', enemy));
       this.group.position.set(enemy.x, 0, enemy.z);
       this.group.rotation.y = this.heading;
       enemy.heading = this.heading;
@@ -197,7 +200,7 @@ export class Boss {
     this.mixer?.update(dt);
   }
 
-  private appear(player: Player, enemies: Enemies, random: Random): void {
+  private appear(player: Player, enemies: Enemies, threats: Threats, random: Random): void {
     this.appeared = true;
     // Er kommt vom Rand des Sichtfelds, möglichst von innerhalb der Steinmale.
     const distance = CONFIG.enemies.spawnRing.max;
@@ -223,6 +226,8 @@ export class Boss {
     this.group.visible = true;
     this.event = 'erschienen';
     audio.play('boss.erscheint', x, z);
+    // Mit dem Erscheinen beginnt seine Aura; der Ring ist nur ihr Bild.
+    threats.aura(x, z, BOSS.hunger.radius, BOSS.hunger.color);
   }
 
   /** Das Verschlingen: Unter der Schwelle hüllt er sich immer wieder für einige Sekunden in Finsternis. */

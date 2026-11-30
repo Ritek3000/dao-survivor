@@ -249,9 +249,11 @@ export class Stachelboss {
   }
 
   update(dt: number, time: number, player: Player, enemies: Enemies, threats: Threats, world: World): void {
-    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies);
+    if (!this.appeared && time >= this.plan.from) this.appear(player, enemies, threats);
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
+    // Seine zweite Aura, der Kampfrausch: Solange er lebt, schlagen alle anderen härter zu. Fällt er (`enemy` ist dann leer), ist es vorbei.
+    enemies.auren.set('staerke', enemy, SPEC.rausch.dealt);
     if (enemy) {
       // Ihn hält nichts fest; verlangsamen lässt er sich, aber nur bis `CONFIG.boss.slowFloor`.
       clearStatus(enemy.status, 'hold');
@@ -259,7 +261,7 @@ export class Stachelboss {
       this.salveIn -= dt;
       this.updateRage(dt, enemy);
       this.updateAura(dt, enemy, player);
-      this.act(dt, enemy, player, threats, world, enemies.rush);
+      this.act(dt, enemy, player, threats, world, enemies.auren.factor('tempo', enemy));
       this.group.position.set(enemy.x, 0, enemy.z);
       this.group.rotation.y = this.heading;
       enemy.heading = this.heading;
@@ -300,7 +302,7 @@ export class Stachelboss {
     this.mixer?.update(dt);
   }
 
-  private appear(player: Player, enemies: Enemies): void {
+  private appear(player: Player, enemies: Enemies, threats: Threats): void {
     this.appeared = true;
     // Er kommt vom Rand des Sichtfelds, möglichst von innerhalb der Steinmale.
     const distance = CONFIG.enemies.spawnRing.max;
@@ -327,6 +329,8 @@ export class Stachelboss {
     this.group.visible = true;
     this.event = 'erschienen';
     audio.play('stachelboss.erscheint', x, z);
+    // Mit dem Erscheinen beginnt auch der Kampfrausch; der Ring ist nur sein Bild.
+    threats.aura(x, z, SPEC.rausch.radius, SPEC.rausch.color);
   }
 
   /** Unter der Schwelle gerät er in Rage; sie hält bis zu seinem Ende an. */

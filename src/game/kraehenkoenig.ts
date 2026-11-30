@@ -5,7 +5,7 @@
  * eigenes Skelett mit Animationen (Meshy-Rig; „Stehen“ und „Kraehenruf“ legt tools/kraehenkoenig-aufbereiten.py an):
  *   Krallenhieb     der Standardangriff: ein Aufwärtshieb alle 0,9 s, der Boden kündigt die Fläche vor ihm an (`Threats.arc`)
  *   Krähenwelle     ein Schwarm Krähen rast in einer angekündigten Bahn (`Threats.lane`) auf die Figur zu; die Krähen fliegen im Vorrat von `kraehen.ts`
- *   Krähenruf       eine Aura, kein Angriff: Er ruft einmal beim Erscheinen; von da an laufen alle anderen Gegner der Karte doppelt so schnell, solange er lebt (`Enemies.rush`)
+ *   Krähenruf       eine Aura, kein Angriff: Er ruft einmal beim Erscheinen; von da an laufen alle anderen Gegner der Karte doppelt so schnell, solange er lebt (`Auren`)
  * Alle Zahlen stehen in `CONFIG.kraehenkoenig`.
  *
  * Er greift in dieser Reihenfolge an: Welle, wenn sie bereit ist und die Figur in Reichweite des Schwarms steht; sonst Hieb, wenn die Figur nah ist;
@@ -177,7 +177,7 @@ export class Kraehenkoenig {
     if (this.mode === 'dying') this.updateDying(dt);
     const enemy = this.enemy;
     // Die Aura seines Rufs: Solange er lebt und gerufen hat, rennt die ganze Karte. Fällt er (`enemy` ist dann leer), ist es vorbei.
-    enemies.rush = enemy && this.called ? SPEC.ruf.speed : 1;
+    enemies.auren.set('tempo', enemy && this.called ? enemy : null, SPEC.ruf.speed);
     if (enemy) {
       // Ihn hält nichts fest; verlangsamen lässt er sich, aber nur bis `CONFIG.boss.slowFloor`.
       clearStatus(enemy.status, 'hold');
@@ -386,7 +386,7 @@ export class Kraehenkoenig {
     this.play('ruf', 0.15, false, this.pace('ruf', ruf.seconds));
   }
 
-  /** Der Ruf erschallt: Von jetzt an, bis er fällt, laufen alle anderen Gegner der Karte schneller (`Enemies.rush`, gesetzt in `update`). */
+  /** Der Ruf erschallt: Von jetzt an, bis er fällt, laufen alle anderen Gegner der Karte schneller (`Auren`, gesetzt in `update`). */
   private call(enemy: Enemy, threats: Threats): void {
     this.called = true;
     threats.call(enemy.x, enemy.z, SPEC.ruf.radius, 0.7);
