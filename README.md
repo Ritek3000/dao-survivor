@@ -200,6 +200,7 @@ in mehreren Graden gespielt hat, erscheint darunter eine Gradauswahl (*Alle Grad
 stehen, damit man Klassen vergleichen kann. Die Seite *Höchster Grad* nennt je Nachtart den höchsten Grad, in dem sie geschafft wurde (die Sonne ging auf), mit der Klasse, die ihn zuerst geschafft hat, und dem Tag.
 Die Seite *Nachtarten* führt jede Nachtart und darunter jeden gespielten Grad in einer Tabelle (Nächte, Anteil, Siege, Siegquote, Ø überlebt, Ø Stufe); ein Klick auf eine Zeile zeigt darunter
 Nächte, erreichte Stufen, Stärkungen und Segen dieser Nachtart bzw. dieses Grads (ohne Fertigkeiten, die gehören einer Klasse). Links und Rechts wechseln den Reiter, Auf und Ab blättern (`Menus.showStats`, `Menus.scrollPage`). Siehe [Statistik](#statistik). Die *Optionen* haben die Gruppe *Daten* (Häkchen „Statistik anonym senden“).
+Über den Reitern steht der Schalter *Normal | Experte* (Klick oder E): Er zeigt dieselbe Statistik einmal für die Nächte im Grundmodus und einmal für die im [Expertenmodus](#expertenmodus); beide zählen getrennt.
 
 Alle Einstellungen bleiben erhalten (`localStorage`, Schlüssel `dao-survivor.einstellungen`, siehe `src/core/settings.ts`); Stände ohne die Stelle der
 Lebensgruppe gelten als „oben links“, Stände ohne die Stufe des Auto-Verkaufs als „nur Normale“. Die Menüs stehen in `index.html`, bedient werden sie von `src/ui/menus.ts`; was ein Knopf bewirkt,
@@ -315,7 +316,7 @@ Der Erbe strahlt sie wie jeder Träger auf alle anderen Gegner aus, solange er l
 wird je Klasse und Nachtart freigeschaltet, mit dem ersten Sieg im Grundmodus; die Schwelle ist `CONFIG.grade.expertFrom`. (2) Der Erbe bekommt die geerbten Auren nicht selbst, genau wie er seine eigene nicht bekommt (ein Träger ist ausgenommen); „ausgestattet“ heißt hier: Er strahlt sie aus.
 (3) Der Grad wirkt im Expertenmodus wie im Grundmodus; es gibt keine weitere Verschärfung. Die Lore kennt weder die Auren noch den Expertenmodus.
 
-**Statistik.** Nächte im Expertenmodus stehen im Protokoll (`RunRecord.expert`, Statistik-Fassung 3), zählen aber in der Auswertung und in der Sammelstelle **noch nicht** mit: Ihr Grad ist ein anderer als der der Nachtart, und die Tabelle der Sammelstelle kennt keine Spalte dafür. Das ist der nächste Schritt (Spalte und eigene Seite).
+**Statistik.** Nächte im Expertenmodus stehen im Protokoll (`RunRecord.expert`, Statistik-Fassung 3) und zählen in der Statistik **für sich**: Ihr Grad ist ein anderer als der der Nachtart, ein Grad 2 als Experte soll nicht in die Zahlen des Grundmodus fließen. Die Statistik hat dafür den Schalter *Normal | Experte* mit denselben Reitern und Tabellen; die Seite *Höchster Grad* nennt im Expertenmodus den höchsten Experten-Grad je Nachtart. Die Sammelstelle führt sie in einer eigenen Spalte (`expert`), siehe [Statistik](#statistik).
 
 **Messlauf.** `__messlauf.start({ nacht: 'rotnacht', experte: true })` spielt im Expertenmodus; er muss nicht freigeschaltet sein, und die Messung verändert den Spielstand nicht. Jedes Ergebnis trägt `experte`.
 
@@ -467,8 +468,10 @@ Ein Lauf, den man vor `CONFIG.items.shop.minNightSeconds` (60 Sekunden) abbricht
 - **Auswertung.** `evaluate` in `src/core/auswertung.ts` zählt die Nächte zusammen (insgesamt, je Klasse, je Nachtart `byNight`, je Nachtart und Grad `byNightGrade` sowie je Klasse in Nachtart und Nachtart und Grad `byClassNight` und `byClassNightGrade`; dazu `highestGrade`, je Nachtart der höchste
   geschaffte Grad mit der Klasse, die ihn zuerst geschafft hat): Nächte, Siege, Gefallen, Abgebrochen, Summe der Sekunden, Nächte je
   Stufe, Wahlen je Stärkung und Segen, Nächte je Rang und Fertigkeit. Die Zähler lassen sich addieren. Anteile und Namen rechnet erst die Anzeige.
-- **Anzeige.** `src/ui/statistikView.ts` zeigt eine fertige `Auswertung`; sie liest nichts selbst und kennt keine Spielregeln. Das Menü *Statistik* im Startbildschirm bindet sie
-  ein (`Menus.showStats`).
+  Die Nächte im [Expertenmodus](#expertenmodus) zählt `evaluate(runs, true)` getrennt (eine eigene `Auswertung` mit allen Teilen, auch `highestGrade`); `evaluateAll` liefert beide als `Auswertungen` (`normal` und `expert`).
+- **Anzeige.** `src/ui/statistikView.ts` zeigt fertige `Auswertungen`; sie liest nichts selbst und kennt keine Spielregeln. Das Menü *Statistik* im Startbildschirm bindet sie
+  ein (`Menus.showStats`). Der Schalter *Normal | Experte* wählt, welche der beiden Hälften die Reiter zeigen; die Wahl bleibt beim Wechsel von Reiter und Klasse stehen. Eine Auswertung, die den Expertenmodus nicht kennt (die Sammelstelle, solange ihr SQL-Skript nicht erneuert ist),
+  zeigt im Experten-Reiter einen Hinweis statt „keine Nacht“.
 - **Höchster Grad.** Es zählen nur Siege (wie bei den Graden selbst, siehe [Grade der Nächte](#grade-der-nächte)). „Zuerst“ heißt die früheste solche Nacht im höchsten Grad (Zeitpunkt der Nacht, in der Sammelstelle der des Servers).
 - **Nachtarten und Grade.** Eine Nacht, deren Nachtart unbekannt ist (`night` leer; Fassungen 0.21 bis 0.24), zählt nur insgesamt und bei ihrer Klasse; die Seite *Nachtarten* nennt, wie viele es sind. Der Anteil in ihrer Tabelle bezieht sich auf alle Nächte mit
   bekannter Nachtart.
@@ -489,23 +492,25 @@ Das Spiel meldet jede Nacht zusätzlich anonym an eine Sammelstelle (Supabase, e
   dass es keinen Namen und keine Gerätekennung gibt, dass der Dienst die IP-Adresse sieht, und wo man es abschaltet. Wer das Senden eingeschaltet hat, bestätigt mit „Verstanden“ (Esc zählt auch). Wer in 0.17.0 „Nicht senden“
   gewählt hatte, **bleibt abgeschaltet**: Der Hinweis fragt ihn einmal, ob er jetzt senden will („Weiter nicht senden“ ist vorgewählt, Esc zählt wie dieser Knopf). Eine ausdrückliche Absage wird nie übergangen
   (`Game.showDataNotice`).
-- **Was gesendet wird.** Der Datensatz der Nacht (siehe oben) ohne den Zeitpunkt: Kennung der Nacht, Fassung, Klasse, Nachtart, Grad, Ausgang, Sekunden, Stufe, Stärkungen, Segen, Ränge der Fertigkeiten.
+- **Was gesendet wird.** Der Datensatz der Nacht (siehe oben) ohne den Zeitpunkt: Kennung der Nacht, Fassung, Klasse, Nachtart, Grad, Expertenmodus (nur bei Nächten im Expertenmodus), Ausgang, Sekunden, Stufe, Stärkungen, Segen, Ränge der Fertigkeiten.
   Keine Kennung des Spielers oder Geräts, nichts vom Spielstand. Die Kennung der Nacht verhindert nur Doppelte. `Game.recordNight` ruft `sendRun` (`src/core/sammelstelle.ts`) auf, `fetch` ohne Bibliothek;
   Fehler stehen nur in der Konsole, das Spiel läuft weiter, die Nacht fehlt dann in der Statistik aller. Im Dev-Modus (`npm run dev`) wird nichts gesendet; die Fassung trägt dort die Endung `-dev` (`vite.config.ts`), und solche Nächte zählt die Auswertung ohnehin nicht.
 - **Die Datenbank.** `tools/supabase/statistik.sql` legt alles an und ist wiederholbar: die Tabelle `runs` (mit Prüfregeln für die Werte), Zeilensicherheit (RLS) und die Funktion
-  `stats_overview(token)` (seit 0.25.0 mit den Spalten `night_id` und `grade`, seit 0.26.0 mit den Teilen je Klasse und Nachtart und dem höchsten Grad). Das Spiel darf mit dem öffentlichen Schlüssel (`CONFIG.sammelstelle`, ein „publishable key“, der dafür gemacht ist, im Spiel zu stehen) nur **neue Zeilen eintragen**;
+  `stats_overview(token)` (seit 0.25.0 mit den Spalten `night_id` und `grade`, seit 0.26.0 mit den Teilen je Klasse und Nachtart und dem höchsten Grad, seit 0.37.0 mit der Spalte `expert`). Das Spiel darf mit dem öffentlichen Schlüssel (`CONFIG.sammelstelle`, ein „publishable key“, der dafür gemacht ist, im Spiel zu stehen) nur **neue Zeilen eintragen**;
   Lesen, Ändern und Löschen einzelner Zeilen darf niemand über die Schnittstelle. Die globale Seite liest keine Zeilen, sondern nur die **Zähler** aus `stats_overview`, in der Form von `Auswertung`
-  (`src/core/auswertung.ts`; die Funktion rechnet dasselbe wie `evaluate`, nach `tallyRun` in SQL, auch je Nachtart, je Nachtart und Grad und je Klasse darin, samt dem höchsten Grad).
+  (`src/core/auswertung.ts`; die Funktion rechnet dasselbe wie `evaluate`, nach `tallyRun` in SQL, auch je Nachtart, je Nachtart und Grad und je Klasse darin, samt dem höchsten Grad). Seit 0.37.0 rechnet eine Hilfsfunktion `stats_counters(is_expert)` die Zähler je Modus (sie prüft keinen Schlüssel und ist für `anon` gesperrt); `stats_overview` gibt die des Grundmodus auf der obersten Ebene zurück
+  und die des Expertenmodus unter dem Schlüssel `expert`. Das Spiel sendet `expert: true` nur bei Nächten im Expertenmodus, damit eine noch nicht erneuerte Datenbank die gewöhnlichen Nächte weiter annimmt.
 - **Der Link.** Die Funktion verlangt einen Schlüssel, den das Skript einmal zufällig erzeugt (Tabelle `stats_config`); er steht nicht im Repository. Die Seite liest ihn aus dem Teil der Adresse hinter dem `#`
   (der geht nur an die Sammelstelle, nie an den Server der Seite). Ohne Schlüssel oder mit einem falschen zeigt die Seite nichts außer einem Hinweis. Die Adresse lautet also
   `https://ritek3000.github.io/dao-survivor/statistik-global.html#<Schlüssel>`; die Seite trägt `noindex`. Das ist ein Zugangsschlüssel im Link, kein Passwort-Schutz: Wer den Link hat, sieht die Zähler.
   Einen neuen Schlüssel setzt `update public.stats_config set value = '…' where key = 'token';` im SQL-Editor.
 - **Einrichten (einmalig).** Im Supabase-Dashboard unter *SQL Editor* den Inhalt von `tools/supabase/statistik.sql` einfügen und ausführen; die letzte Zeile des Ergebnisses (`link_ende`) ist der Rest des Links.
   Alle gesammelten Nächte löscht `delete from public.runs;`.
-- **Aktualisieren.** Ändert sich `tools/supabase/statistik.sql` (zuletzt mit 0.26.0: `byClassNight`, `byClassNightGrade` und `highestGrade` in `stats_overview`; mit 0.25.0: Spalten `night_id` und `grade`), führt man die Datei noch einmal aus; sie ist wiederholbar, der Schlüssel und die
+- **Aktualisieren.** Ändert sich `tools/supabase/statistik.sql` (zuletzt mit 0.37.0: Spalte `expert`, Zähler des Expertenmodus in `stats_overview`; mit 0.26.0: `byClassNight`, `byClassNightGrade` und `highestGrade`; mit 0.25.0: Spalten `night_id` und `grade`), führt man die Datei noch einmal aus; sie ist wiederholbar, der Schlüssel und die
   gesammelten Nächte bleiben. **Die Datenbank kommt vor dem Spiel:** Ein Spiel, das die neuen Felder sendet, wird von einer älteren Datenbank abgewiesen (Fehler 400, die Nacht fehlt dann in der Statistik aller); umgekehrt arbeitet ein älteres Spiel
   mit der neuen Datenbank weiter. Darum die Datei ausführen, bevor der Pull Request mit der neuen Fassung zusammengeführt wird (der Stand von `main` läuft sofort auf GitHub Pages). Nächte vor 0.21.0 trägt das Skript als gewöhnliche Nacht im Grad 0 nach;
   Nächte aus 0.21 bis 0.24 bleiben ohne Nachtart. Kommt 0.26.0 vor dem Skript, läuft alles; auf der globalen Seite zeigen die Unterreiter der Klassen und *Höchster Grad* dann den Hinweis, das Skript noch einmal auszuführen.
+  Für 0.37.0 gilt dasselbe: Vor dem Skript werden gewöhnliche Nächte weiter angenommen, **Nächte im Expertenmodus aber abgewiesen** (die Spalte `expert` fehlt, sie gehen verloren), und der Experten-Reiter der globalen Seite sagt, dass die Sammelstelle den Expertenmodus noch nicht kennt.
 - **Grenzen.** Die Werte kommen vom Spiel im Browser des Spielers und lassen sich fälschen; sie sind Richtwerte, kein Beweis. Jeder mit dem öffentlichen Schlüssel kann Nächte eintragen (die Prüfregeln
   begrenzen nur, was als Nacht durchgeht). Der Hinweistext im Spiel ist ein ehrlicher Hinweis, keine Rechtsberatung; wer das Spiel öffentlich anbietet, prüft, ob eine Datenschutzerklärung nötig ist
   und ob das Supabase-Projekt in einer EU-Region liegt.

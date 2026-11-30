@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { audio, type Duck, type MusicId } from '../audio';
 import { CONFIG } from '../config';
-import { evaluate } from '../core/auswertung';
+import { evaluateAll } from '../core/auswertung';
 import { pickTextFile, saveTextFile } from '../core/dateien';
 import { CHOICE_ACTIONS, Input, type MoveVector } from '../core/input';
 import { createRandom, deriveSeed, type Random } from '../core/random';
@@ -889,7 +889,7 @@ export class Game {
   private showDataNotice(): void {
     this.confirming = 'notice';
     const what =
-      'Am Ende jeder Nacht meldet das Spiel anonym, welche Klasse, Nachtart und welchen Grad du gespielt hast, wie die Nacht endete und was du gewählt hast. ' +
+      'Am Ende jeder Nacht meldet das Spiel anonym, welche Klasse, Nachtart und welchen Grad du gespielt hast (auch, ob im Expertenmodus), wie die Nacht endete und was du gewählt hast. ' +
       'So lässt sich das Gleichgewicht verbessern. Es gibt keinen Namen und keine Kennung deines Geräts; beim Übertragen sieht der Dienst ' +
       '(Supabase) wie bei jeder Webanfrage deine IP-Adresse, in der Statistik wird sie nicht gespeichert.';
     if (this.settings.data.share) {
@@ -931,6 +931,8 @@ export class Game {
       if (input.wasPressed('up')) menus.scrollPage(-1);
       else if (input.wasPressed('down')) menus.scrollPage(1);
     }
+    // In der Statistik schaltet E zwischen Grundmodus und Expertenmodus um.
+    if (menus.screen === 'stats' && input.wasPressed('expert') && menus.toggleStatsMode()) audio.play('auswahl');
     let moved = false;
     if (input.wasPressed('up')) moved = menus.step(-1);
     else if (input.wasPressed('down')) moved = menus.step(1);
@@ -980,7 +982,7 @@ export class Game {
         audio.play('auswahl');
         break;
       case 'stats':
-        this.menus.showStats(evaluate(loadRuns()));
+        this.menus.showStats(evaluateAll(loadRuns()));
         audio.play('auswahl');
         break;
       case 'help':

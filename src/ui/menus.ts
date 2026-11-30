@@ -8,7 +8,7 @@
  */
 
 import type { Volumes } from '../audio';
-import type { Auswertung } from '../core/auswertung';
+import type { Auswertungen } from '../core/auswertung';
 import { VITALS_POSITIONS, type VitalsPosition } from '../core/settings';
 import { element } from './dom';
 import { StatistikView } from './statistikView';
@@ -157,10 +157,15 @@ export class Menus {
   }
 
   /** Die Statistik, ausgerechnet aus dem Protokoll der Nächte (siehe `core/statistik.ts`); undurchsichtig, denn dahinter liegt kein Spiel. */
-  showStats(data: Auswertung): void {
+  showStats(data: Auswertungen): void {
     this.stats.show(data);
     this.show('stats', 0, false, true);
     this.roots.stats.scrollTop = 0;
+  }
+
+  /** E in der Statistik: zwischen den Nächten des Grundmodus und des Expertenmodus umschalten; gibt zurück, ob sich etwas getan hat. */
+  toggleStatsMode(): boolean {
+    return this.current === 'stats' && this.stats.toggleMode();
   }
 
   /**
