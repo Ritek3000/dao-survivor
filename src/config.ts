@@ -383,7 +383,7 @@ export const CONFIG = {
       { from: 720, hp: 5000 },
     ] as readonly { from: number; hp: number }[],
   },
-  /** Der Verschlinger ist einer der vier Bosse. Wer ihn erschlägt, erhält einen Segen und seine Kiste. */
+  /** Der Verschlinger ist einer der vier Bosse. Wer ihn erschlägt, erhält einen Segen; die Kiste fällt nur beim vierten Boss der Folge (`Game.chestFalls`). */
   boss: {
     name: 'Der Verschlinger',
     /**
@@ -511,7 +511,7 @@ export const CONFIG = {
     } as EnemyType,
     /** Namen der Animationen in der Datei (ein Teil des Namens genügt). „Stehen“ und „Kraehenruf“ legt tools/kraehenkoenig-aufbereiten.py an, die anderen bringt Meshy mit. */
     clips: { idle: 'Stehen', walk: 'Walking', klaue: 'Charged_Upward_Slash', welle: 'Skill_03', ruf: 'Kraehenruf', dead: 'Dead' },
-    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; eine Kiste bleibt dem Verschlinger. */
+    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; die Kiste fällt nur beim vierten Boss der Folge. */
     xp: 80,
     gems: 9,
     coins: 7,
@@ -578,7 +578,7 @@ export const CONFIG = {
     } as EnemyType,
     /** Länge von der Schwanzspitze bis zu den Giftklauen, in Metern. */
     length: 15,
-    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; eine Kiste bleibt dem Verschlinger. */
+    /** Erfahrung und Gold, die er fallen lässt (Kranz von Edelsteinen und Münzen), und die Segen, die man für ihn wählen darf; die Kiste fällt nur beim vierten Boss der Folge. */
     xp: 90,
     gems: 10,
     coins: 8,
@@ -615,7 +615,7 @@ export const CONFIG = {
      * weiter weg ist als `minDistance` Meter; danach `cooldown` Sekunden Ruhe. Unter der Erde lässt er sich nicht treffen.
      */
     graben: {
-      minDistance: 9,
+      minDistance: 5,
       depth: 3.8,
       dive: 1,
       speed: 12,
@@ -773,7 +773,7 @@ export const CONFIG = {
   /**
    * Beute (`game/beute.ts`, `game/drops.ts`): Was fällt, wie selten und wie es zur Figur kommt. Die Chance je Gegner steht bei der
    * Gegnerart (`loot`); gerechnet sind es bei einer vollen Nacht (900 s) im Schnitt 4 bis 5 Gegenstände, nach acht Minuten 1 bis 2.
-   * Dazu kommt die Kiste des Verschlingers mit drei Gegenständen.
+   * Dazu kommt die Kiste des vierten Bosses der Folge mit drei Gegenständen.
    */
   loot: {
     /**
@@ -786,14 +786,14 @@ export const CONFIG = {
       kiste: { normal: 0, selten: 45, rar: 42, legendaer: 13 },
     },
     chest: {
-      /** Gegenstände in der Kiste des Verschlingers. */
+      /** Gegenstände in der Kiste des vierten Bosses. */
       items: 3,
       /**
        * Pech-Schutz: Jede Kiste ohne Legendäres hebt die Chance auf Legendäres in der nächsten um so viele Prozentpunkte je Gegenstand
        * (zu Lasten von Selten); nach einem Legendären fällt sie auf den Wert in `rarity.kiste` zurück. Der Zähler liegt im Spielstand.
        */
       pityStep: 5,
-      /** Sekunden vom Sturz des Verschlingers bis die Kiste offen ist, und Sekunden zwischen zwei Gegenständen, die herausspringen. */
+      /** Sekunden vom Sturz des Bosses bis die Kiste offen ist, und Sekunden zwischen zwei Gegenständen, die herausspringen. */
       openSeconds: 1.1,
       spillSeconds: 0.28,
       /**

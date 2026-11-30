@@ -168,7 +168,7 @@ Wichtige Teile von `src/game/`:
 | `boerse.ts`, `coins.ts`        | Die Börse (das Gold im Spielstand) und die Münzen, die das Gold bringen |
 | `nights.ts`, `grade.ts`        | Die Nachtarten mit ihren Regeln; die Grade der Nächte (siehe [Nachtarten](#nachtarten)) |
 | `items.ts`, `ausruestung.ts`, `truhe.ts`, `haendler.ts`, `lager.ts` | Gegenstände (Eigenschaften, Würfeln), die Gegenstände jeder Klasse samt Truhe, das Angebot des Händlers und das Menü des Lagers |
-| `beute.ts`, `drops.ts`         | Beute: was aus Gegnern und der Kiste des Verschlingers fällt, der Beutel der Nacht, die Gegenstände am Boden und die Kiste |
+| `beute.ts`, `drops.ts`         | Beute: was aus Gegnern und der Kiste des vierten Bosses fällt, der Beutel der Nacht, die Gegenstände am Boden und die Kiste |
 | `zones.ts`, `darkness.ts`, `dust.ts` | Lichtinseln, Finsternis und Verstaubung                           |
 | `world.ts`, `ground.ts`, `scenery.ts` | Welt, Boden und Kulisse                                          |
 | `models.ts`                    | Lädt GLB-Dateien und bringt sie auf die Maße, die das Spiel braucht     |
@@ -309,7 +309,7 @@ verdeckt den oberen Rand, darum steht er so nah. Wie der Verschlinger ist er fü
 Alle Zahlen sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht; Name, Ablauf und Belohnung sind erfunden). Drei Auslegungen des Auftrags: Die Rage „steigert die Abklingzeit um 25 %“ wird als *kürzere* Wartezeit
 gelesen (sonst wäre sie keine Rage), die Salve zielt auf die Stelle der Figur beim Beginn, damit sie sich vor dem Einschlag aus der Fläche bewegen kann, und für die Aura zählt, wo die Mitte der Figur im Augenblick des Schadens steht (näher als 2,5 m an der Mitte des Bosses), gleich ob der Schaden von einem Hieb, einem Geschoss oder einem Bodenfeld kommt. Der Kollisionskreis des Bosses lässt die Figur bis auf 2,2 m heran, wer ihm im Nahkampf an den Füßen steht, ist also in der Aura.
 
-**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`); die 1800 der ersten Fassung gelten nicht mehr. **Beute:** 8 Edelsteine (60 Erfahrung), 6 Münzen zu je 8 Gold und ein Segen; anders als der Verschlinger lässt er keine Kiste fallen.
+**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`); die 1800 der ersten Fassung gelten nicht mehr. **Beute:** 8 Edelsteine (60 Erfahrung), 6 Münzen zu je 8 Gold und ein Segen; die Kiste lässt er nur fallen, wenn er der vierte Boss der Folge ist.
 
 **Wie die Zahlen entstanden.** In einem gestellten Zweikampf (Sekunde 300, ohne Horde, Figur der Stufe 9 oder 10 mit zufällig gewählten Angeboten, Boss mit 1800 Leben, Aura wie oben; das war vor der Bossfolge) schlug der Wildnisläufer ihn aus 7 m, also von außerhalb der Aura, in 32 s,
 ohne Schaden zu nehmen (ohne Aura waren es 21 s: Die Aura streckt den Kampf der Fernkämpfer um die Hälfte). Der Kämpfer kommt im Nahkampf nur durch, wenn er den Salven ausweicht und in der Aura bleibt: Dann hatte er den Boss nach 105 s auf 6 % gebracht
@@ -334,7 +334,7 @@ Hat er mehrere Angriffe bereit, wählt er zuerst die Welle, dann den Hieb; der R
 
 Die Wartezeit der Welle zählt vom Beginn des Angriffs, nicht von seinem Ende. Die erste Welle kommt 3 s nach seinem Erscheinen. Solange er lebt, ist die ganze Horde doppelt so schnell: Ihn schnell zu erschlagen, ist also auch die Antwort auf die rasende Horde.
 
-**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; wie der Stachelträger lässt er keine Kiste fallen.
+**Leben:** Es kommt vom Platz in der Bossfolge (2000 bis 5000) und wächst mit dem Grad der Nacht (`bossHp`). **Beute:** 9 Edelsteine (80 Erfahrung), 7 Münzen zu je 10 Gold und ein Segen; die Kiste lässt er nur fallen, wenn er der vierte Boss der Folge ist.
 
 **Was Auftrag und was Auslegung ist.** Vorgegeben waren Name, Zeitpunkt, die drei Angriffe mit ihren Animationen, Wartezeiten, Schaden und die Wirkung des Rufs. Alles andere sind **Vorschläge und Startwerte**, keine Lore (die Quellen kennen dieses Wesen nicht):
 
@@ -364,7 +364,7 @@ nicht am Platz: Der Krähenkönig tut in Minute 3 dasselbe wie in Minute 12. (Da
 wächst weiter mit dem Grad der Nacht. Die bisherigen Zeitpunkte (`from` an den einzelnen Bossen) und die Leben der Einzelbosse sind entfallen.
 
 Wo das Spiel vom Platz abhängt, liest es `Game.bossPlan` (die Pläne) und `Game.bossSequence` (die Folge): Die Bosse bekommen beim `reset` ihren Plan, der Text bei Sonnenaufgang und die Lebensleiste nehmen die Folge. Jeder Boss lässt beim Sturz
-einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); die Musik für den Boss läuft, solange einer lebt.
+einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); die Musik für den Boss läuft, solange einer lebt. **Die Kiste** (drei Gegenstände, siehe [Gegenstände](#gegenstände)) lässt immer der vierte Boss der Folge fallen, gleich welche Bossart dort steht (`Game.chestFalls`); die anderen drei Bosse lassen keine Kiste fallen.
 
 ## Der Finsterläufer
 
@@ -378,11 +378,11 @@ Er geht auf die Figur zu und kreist sie dann in 6,5 m Abstand ein (`jagd.ring`);
 | ------- | ------ | -------------------------------- |
 | **Gifthauch** | Er richtet den Kopf auf; der Boden zeigt einen grünen Kegel, der der Figur langsam folgt. Kurz darauf atmet er Gift aus: Wer im Kegel steht, erleidet in kurzen Abständen Schaden (ein Giftschwaden steigt aus dem Kegel). Er hauchte, wenn die Figur nahe ist und nicht hinter ihm steht (er dreht sich beim Ausholen rasch zu ihr). | `gift`: 6 Schaden alle 0,3 s, 1,6 s lang nach 0,9 s Ankündigung, 10 m weit, Öffnung 0,95 rad, Ruhe 7 s |
 | **Peitschender Schwanz** | Das Ende des Rumpfes (die letzten 6 m) rollt sich aus, der Boden kündigt eine Fläche an, dann schlägt der Schwanz in einem weiten Bogen durch (die Spitze eilt dem Rest nach). Getroffen wird, wer im Augenblick des Schlags in der Fläche steht. | `schwanz`: 26 Schaden, Bogen 2,6 rad, 7 m weit, 1 s Ankündigung, 0,3 s Schlag, Ruhe 6,5 s |
-| **Untergraben** | Er taucht in den Boden (der Rumpf folgt dem Kopf in dasselbe Loch); ein Erdhügel läuft zur Figur und bleibt stehen, sobald er nahe genug ist oder lange genug gelaufen ist. Der Boden kündigt dort eine Fläche an, dann bricht er daraus hervor, der Kopf fliegt ein Stück in die Höhe, der Rumpf folgt aus demselben Loch. Wer in der Fläche steht, erleidet Schaden. Unter der Erde lässt er sich nicht treffen (er ist dann im Spiel als Ziel entfernt). Er gräbt, wenn die Figur weiter weg ist. | `graben`: 32 Schaden, Fläche 3,4 m Radius, 1,1 s Ankündigung, Hügel 12 m/s für höchstens 3,2 s, Ruhe 14 s |
+| **Untergraben** | Er taucht in den Boden (der Rumpf folgt dem Kopf in dasselbe Loch); ein Erdhügel läuft zur Figur und bleibt stehen, sobald er nahe genug ist oder lange genug gelaufen ist. Der Boden kündigt dort eine Fläche an, dann bricht er daraus hervor, der Kopf fliegt ein Stück in die Höhe, der Rumpf folgt aus demselben Loch. Wer in der Fläche steht, erleidet Schaden. Unter der Erde lässt er sich nicht treffen (er ist dann im Spiel als Ziel entfernt). Er gräbt, wenn die Figur weiter weg ist als 5 m (`minDistance`). | `graben`: 32 Schaden, Fläche 3,4 m Radius, 1,1 s Ankündigung, Hügel 12 m/s für höchstens 3,2 s, Ruhe 14 s |
 
 Frühestens greift er nach dem Erscheinen mit dem Gift an (nach 3 s), mit dem Schwanz (nach 5 s) und mit dem Untergraben (nach 8 s, `first`); zwischen zwei Angriffen liegen mindestens 0,9 s (`pause`).
 
-**Leben:** Es kommt vom Platz in der Bossfolge (siehe oben). **Beute:** 10 Edelsteine (90 Erfahrung), 8 Münzen zu je 10 Gold und ein Segen; wie Stachelträger und Krähenkönig lässt er keine Kiste fallen.
+**Leben:** Es kommt vom Platz in der Bossfolge (siehe oben). **Beute:** 10 Edelsteine (90 Erfahrung), 8 Münzen zu je 10 Gold und ein Segen; die Kiste lässt er nur fallen, wenn er der vierte Boss der Folge ist.
 
 **Was Auftrag und was Auslegung ist.** Vorgegeben waren Name, Maße (2 m hoch, 15 m lang), die drei Angriffe und, dass die Werte der Angriffe frei zu wählen sind. Alle Zahlen oben sind darum **Vorschläge und Startwerte**, ungeprüft gegen das Gleichgewicht
 (der Messlauf erreicht die späten Bosse mit seiner Automatik-Figur nicht zuverlässig). Die Mitte der Auslegung:
@@ -466,7 +466,7 @@ Das Gold gehört allen Klassen gemeinsam (eine Geldbörse). Gegenstände gehöre
 - *Münzen aus Gegnern.* Jede Gegnerart lässt mit einer Wahrscheinlichkeit eine Münze fallen (der Schänder oft für 1 Gold, der Troll
   meist für 5). Die Münzen fliegen wie die Edelsteine zur Figur, sobald sie im Sammelradius liegen. Kupfer, Silber und Gold der Münze
   sagen nur, wie viel sie wert ist (ab 5 und ab 25 Gold).
-- *Der Verschlinger* lässt beim Sturz einen Kranz von Münzen fallen, *der Stachelträger* einen kleineren (`CONFIG.stachelboss.coins` Münzen zu je `coinValue` Gold), *der Krähenkönig* einen ähnlichen (`CONFIG.kraehenkoenig.coins` Münzen zu je 10 Gold).
+- *Der Verschlinger* lässt beim Sturz einen Kranz von Münzen fallen, *der Stachelträger* einen kleineren (`CONFIG.stachelboss.coins` Münzen zu je `coinValue` Gold), *der Krähenkönig* und *der Finsterläufer* einen ähnlichen (`CONFIG.kraehenkoenig.coins` bzw. `CONFIG.finsterlaeufer.coins` Münzen zu je 10 Gold).
 - *Sold:* Gold für jede volle Minute, die man überlebt hat.
 - *Prämie* bei Sonnenaufgang.
 - *Tod:* Wer fällt, behält den Anteil `deathKeep` des Ertrags. Jetzt ist er 1: Wer fällt, behält alles. Ein kleinerer Wert macht aus
@@ -607,7 +607,7 @@ in `Ausruestung` (er ändert Gold, Gegenstände und Angebot in einem Zug), die B
   würfeln bessere Gegenstände (Schänder und Behemoth: 72 % Normal, 22 % Selten, 5,5 % Rar, 0,5 % Legendär; die übrigen: 55 / 30 / 13,5 / 1,5 %).
   Der Platz ist gleich verteilt (je ein Neuntel). Fackel und Waffe gehören zur gespielten Klasse, alle anderen Plätze sind klassenneutral;
   Legendäres ist immer ein Ring der gespielten Klasse.
-- *Die Kiste des Verschlingers:* Wer ihn erschlägt, bekommt eine Kiste mit 3 Gegenständen (kein Normal: 45 % Selten, 42 % Rar, 13 % Legendär).
+- *Die Kiste des vierten Bosses:* Wer den vierten Boss der Folge erschlägt (gleich welche Bossart dort steht), bekommt eine Kiste mit 3 Gegenständen (kein Normal: 45 % Selten, 42 % Rar, 13 % Legendär).
   Der **Pech-Schutz** hebt die Chance auf Legendäres in der nächsten Kiste um 5 Prozentpunkte je Gegenstand, für jede Kiste, die ohne Legendäres
   blieb (zu Lasten von Selten); nach einem Legendären fällt sie auf 13 % zurück. Im Schnitt kommt so nach gut zwei Kisten ein Legendäres. Der Zähler
   liegt im Spielstand (`items.pity`), damit ein Neuladen die Kiste nicht neu würfelt. Die Kiste ist das Modell `public/models/welt/truhe.glb` (Saphir-Truhe): Sie wächst aus dem Boden, der Deckel schwingt um ein Scharnier an der Rückseite auf (er federt kurz über den Winkel hinaus zurück), der Saphir leuchtet, und die Gegenstände springen heraus. Fehlt die Datei, steht ein Platzhalter aus Quadern da, der sich ebenso öffnet. Breite und Öffnungswinkel stehen in `CONFIG.loot.chest`.

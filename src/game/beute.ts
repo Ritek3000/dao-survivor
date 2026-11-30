@@ -1,5 +1,5 @@
 /**
- * Die Beute: welche Gegenstände aus Gegnern und aus der Kiste des Verschlingers fallen.
+ * Die Beute: welche Gegenstände aus Gegnern und aus der Kiste des vierten Bosses fallen.
  *
  * Gewürfelt wird mit einem eigenen Zufallsstrom, nicht mit dem der Welt: Der feste Seed der Welt würde nach jedem Neustart
  * dieselben Gegenstände würfeln. Der Strom wächst aus dem Seed des Laufs (siehe `runSeed.ts`); der Messlauf gibt feste Seeds
@@ -16,7 +16,7 @@ import type { Ausruestung } from './ausruestung';
 import type { ClassId } from './classes';
 import { evolutionChoices, itemValue, ITEM_SLOTS, LEGENDARY_SLOTS, rollItem, sellPrice, type Item, type Rarity, RARITIES } from './items';
 
-/** Woher ein Gegenstand kommt: `schwach` und `stark` sind Gegner (siehe `EnemyLoot`), `kiste` die des Verschlingers. */
+/** Woher ein Gegenstand kommt: `schwach` und `stark` sind Gegner (siehe `EnemyLoot`), `kiste` die des vierten Bosses. */
 export type LootSource = keyof typeof CONFIG.loot.rarity;
 
 /** Ein Gegenstand der Nacht und was am Ende mit ihm geschah. */
@@ -96,7 +96,7 @@ export class Beute {
   }
 
   /**
-   * Würfelt den Inhalt der Kiste des Verschlingers und führt den Pech-Schutz weiter (`rollChestRarities`). Der Zähler wird
+   * Würfelt den Inhalt der Kiste des vierten Bosses und führt den Pech-Schutz weiter (`rollChestRarities`). Der Zähler wird
    * sofort gespeichert, damit ein Neuladen der Seite die Kiste nicht noch einmal würfelt.
    */
   rollChest(): Item[] {

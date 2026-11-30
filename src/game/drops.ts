@@ -247,7 +247,7 @@ function glowTexture(): THREE.Texture | null {
 }
 
 /**
- * Die Kiste, die der Verschlinger hinterlässt: Sie wächst aus dem Boden, der Deckel schwingt auf, der Saphir leuchtet, und die
+ * Die Kiste, die der vierte Boss der Folge hinterlässt: Sie wächst aus dem Boden, der Deckel schwingt auf, der Saphir leuchtet, und die
  * Gegenstände springen einer nach dem anderen heraus (`Drops`). Das Modell (`setModel`) hat Korpus und Deckel getrennt; solange es
  * fehlt oder nicht lädt, steht ein Platzhalter aus Quadern da, dessen Deckel sich genauso öffnet.
  */

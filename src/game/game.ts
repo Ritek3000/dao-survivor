@@ -123,7 +123,7 @@ export class Game {
   /** Was in dieser Nacht fällt und im Beutel liegt; am Ende der Nacht wandert es ins Inventar. */
   private readonly beute = new Beute(this.ausruestung);
   private readonly drops = new Drops();
-  /** Die Kiste, die der Verschlinger hinterlässt. */
+  /** Die Kiste, die der vierte Boss der Folge hinterlässt (gleich welcher es ist, siehe `chestFalls`). */
   private readonly chest = new Chest();
   /** Die beste Seltenheit im Beutel dieser Nacht, für die Anzeige. */
   private lootBest: Rarity | null = null;
@@ -587,12 +587,11 @@ export class Game {
         this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, value);
       }
       this.boss.fall();
-      // Seine Kiste springt auf; die Gegenstände sind schon gewürfelt (und der Pech-Schutz weitergezählt).
-      this.chest.open(enemy.x, enemy.z, this.beute.rollChest());
-      audio.play('beute.kiste', enemy.x, enemy.z);
+      // Die Kiste springt nur beim vierten Boss der Folge auf, und das ist nicht immer er.
+      const chest = this.chestFalls('verschlinger', enemy.x, enemy.z);
       // Erst stürzt er, dann antwortet die Höhere Macht.
       this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-      this.hud.announce(`${name} fällt · Eine Kiste springt auf`);
+      this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
     },
     cast: (enemy, x, z) => {
       const cast = enemy.type.cast;
@@ -605,8 +604,19 @@ export class Game {
   };
 
   /**
-   * Der Stachelträger fällt: Erfahrung in einem Kranz von Edelsteinen, Gold in einem Kranz von Münzen und ein Segen. Eine Kiste lässt er
-   * nicht zurück (das bleibt dem Verschlinger vorbehalten; das ist ein Vorschlag, siehe `CONFIG.stachelboss`).
+   * Die Kiste gehört dem vierten Boss der Folge (Platz 4, siehe `bossfolge.ts`), gleich welche Bossart dort steht: Fällt er, springt sie auf. Die
+   * Gegenstände sind schon gewürfelt (und der Pech-Schutz weitergezählt). Gibt zurück, ob die Kiste aufgesprungen ist.
+   */
+  private chestFalls(id: BossId, x: number, z: number): boolean {
+    if (this.bossSequence[this.bossSequence.length - 1] !== id) return false;
+    this.chest.open(x, z, this.beute.rollChest());
+    audio.play('beute.kiste', x, z);
+    return true;
+  }
+
+  /**
+   * Der Stachelträger fällt: Erfahrung in einem Kranz von Edelsteinen, Gold in einem Kranz von Münzen und ein Segen; die Kiste nur, wenn er der
+   * vierte Boss der Folge ist (`chestFalls`).
    */
   private stachelbossFalls(enemy: Enemy): void {
     const { xp, gems, coins, coinValue, segen, name } = CONFIG.stachelboss;
@@ -622,13 +632,14 @@ export class Game {
       this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
     }
     this.stachelboss.fall(this.time);
+    const chest = this.chestFalls('stachelboss', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt`);
+    this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
   }
 
   /**
-   * Der Krähenkönig fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen und ein Segen, keine Kiste (das bleibt dem Verschlinger vorbehalten;
-   * ein Vorschlag, siehe `CONFIG.kraehenkoenig`). Seine Krähen fliegen zu Ende, die Gegner, die er angetrieben hat, werden gleich wieder langsamer.
+   * Der Krähenkönig fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen, ein Segen und, als vierter Boss der Folge, die Kiste. Seine Krähen
+   * fliegen zu Ende, die Gegner, die er angetrieben hat, werden gleich wieder langsamer.
    */
   private kraehenkoenigFalls(enemy: Enemy): void {
     const { xp, gems, coins, coinValue, segen, name } = CONFIG.kraehenkoenig;
@@ -644,13 +655,14 @@ export class Game {
       this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
     }
     this.kraehenkoenig.fall(this.time);
+    const chest = this.chestFalls('kraehenkoenig', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt · Die Horde wird wieder langsamer`);
+    this.hud.announce(`${name} fällt · Die Horde wird wieder langsamer${chest ? ' · Eine Kiste springt auf' : ''}`);
   }
 
   /**
-   * Der Finsterläufer fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen und ein Segen, keine Kiste (das bleibt dem Verschlinger vorbehalten;
-   * ein Vorschlag, siehe `CONFIG.finsterlaeufer`). Fällt er unter der Erde, kommt er zum Sterben herauf; die Beute liegt dort, wo sein Kopf ist.
+   * Der Finsterläufer fällt: wie beim Stachelträger Erfahrung und Gold in Kränzen, ein Segen und, als vierter Boss der Folge, die Kiste. Fällt er unter
+   * der Erde, kommt er zum Sterben herauf; die Beute liegt dort, wo sein Kopf ist.
    */
   private finsterlaeuferFalls(enemy: Enemy): void {
     const { xp, gems, coins, coinValue, segen, name } = CONFIG.finsterlaeufer;
@@ -667,8 +679,9 @@ export class Game {
       this.coins.drop(enemy.x + Math.cos(angle) * distance, enemy.z + Math.sin(angle) * distance, coinValue);
     }
     this.finsterlaeufer.fall(this.threats, this.time);
+    const chest = this.chestFalls('finsterlaeufer', enemy.x, enemy.z);
     for (let i = 0; i < segen; i++) this.segenDue.push({ name, seconds: BOSS_SEGEN_SECONDS });
-    this.hud.announce(`${name} fällt`);
+    this.hud.announce(chest ? `${name} fällt · Eine Kiste springt auf` : `${name} fällt`);
   }
 
   /** Legt einen gefallenen Gegenstand hin; ist kein Platz am Boden, geht er gleich in den Beutel. */
