@@ -14,7 +14,7 @@
  *
  * Beute (nur während einer Nacht):
  *   __items.fallen('rar')                    lässt neben der Figur einen Gegenstand der Seltenheit fallen (Platz gewürfelt)
- *   __items.kiste()                          stellt die Kiste des Verschlingers neben die Figur (zählt den Pech-Schutz weiter)
+ *   __items.kiste()                          stellt die Kiste des vierten Bosses neben die Figur (zählt den Pech-Schutz weiter)
  *   __items.verteilung('stark', 100000)      würfelt die Seltenheit n-mal für eine Quelle ('schwach', 'stark', 'kiste') und zählt
  *   __items.kisten(100000)                   spielt n Kisten durch (ohne den Spielstand zu berühren): im Schnitt Kisten bis zu einem Legendären
  *   __items.beutel()                         was in dieser Nacht schon im Beutel liegt
@@ -130,7 +130,7 @@ export function installItemTools(game: Game): void {
       internals.dropLoot(item, x + 3, z - 1);
       return item;
     },
-    /** Stellt die Kiste des Verschlingers hin, mit gewürfeltem Inhalt und weitergezähltem Pech-Schutz. */
+    /** Stellt die Kiste des vierten Bosses hin, mit gewürfeltem Inhalt und weitergezähltem Pech-Schutz. */
     kiste(): Item[] {
       requireNight(internals);
       const items = internals.beute.rollChest();

@@ -23,7 +23,7 @@ export type SoundId =
   | 'eingesammelt'
   | 'muenze'
   // Beute: `beute.<normal|selten|rar|legendaer>` beim Fallen eines Gegenstands, `beute.kiste` beim Öffnen der Kiste des
-  // Verschlingers, `beute.eingesammelt` wenn ein Gegenstand die Figur erreicht
+  // vierten Bosses, `beute.eingesammelt` wenn ein Gegenstand die Figur erreicht
   | 'beute.normal'
   | 'beute.selten'
   | 'beute.rar'

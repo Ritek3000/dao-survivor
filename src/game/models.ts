@@ -134,7 +134,7 @@ export interface FinsterlaeuferModel {
 }
 
 /**
- * Die Kiste des Verschlingers (`truhe.glb`, erzeugt mit `tools/truhe-aufbereiten.py`): ein Korpus und ein Deckel, der um ein
+ * Die Kiste des vierten Bosses (`truhe.glb`, erzeugt mit `tools/truhe-aufbereiten.py`): ein Korpus und ein Deckel, der um ein
  * Scharnier an der Rückseite aufschwingt.
  */
 export interface ChestModel {
@@ -174,7 +174,7 @@ export interface Models {
   stachelboss: BossModel | null;
   kraehenkoenig: BossModel | null;
   finsterlaeufer: FinsterlaeuferModel | null;
-  /** Die Kiste, die der Verschlinger hinterlässt; ohne Datei bleibt der Platzhalter aus Quadern. */
+  /** Die Kiste, die der vierte Boss hinterlässt; ohne Datei bleibt der Platzhalter aus Quadern. */
   chest: ChestModel | null;
   /** Gegenstände der Welt, nach Dateiname. */
   props: Map<string, PropModel>;
