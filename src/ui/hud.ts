@@ -27,8 +27,13 @@ export interface ChoiceGrade {
   max: number;
   /** Was der gewählte Grad an den Gegnern ändert. */
   effect: string;
-  /** Wie weit man die Nachtart geschafft hat. */
+  /** Wie weit man die Nachtart (im gewählten Modus) geschafft hat. */
   cleared: string;
+  /**
+   * Der Schalter zwischen Grundmodus und Expertenmodus über dem Zähler; fehlt er, ist der Expertenmodus für die Klasse noch nicht offen. `on` sagt, ob der
+   * Expertenmodus gewählt ist, `text` was er ändert (er steht nur bei gewähltem Modus unter dem Schalter).
+   */
+  expert?: { on: boolean; text: string };
 }
 
 /** Was beim Stufenaufstieg unter den Karten steht: Neuwurf und Verbannen mit ihren Vorräten. */
@@ -54,6 +59,8 @@ export interface EndLoot {
 /** Die Teile eines Gradzählers. */
 interface GradeParts {
   row: HTMLElement;
+  /** Der Schalter zwischen Grundmodus und Expertenmodus samt seiner Erklärung; er fehlt, solange der Expertenmodus nicht offen ist. */
+  mode?: { row: HTMLElement; normal: HTMLButtonElement; expert: HTMLButtonElement; text: HTMLElement };
   less: HTMLButtonElement;
   more: HTMLButtonElement;
   value: HTMLElement;
@@ -103,6 +110,8 @@ export class Hud {
   onBanish: () => void = () => {};
   /** Die Knöpfe − und + im Gradzähler einer Karte: Nummer der Karte und Schritt (−1 oder +1). */
   onGrade: (index: number, step: number) => void = () => {};
+  /** Der Schalter Normal/Experte im Gradzähler einer Karte: Nummer der Karte und ob der Expertenmodus gewählt werden soll. */
+  onExpert: (index: number, on: boolean) => void = () => {};
   /** Ein Klick auf den Schalter der Klassenkarte `index`: Das Aussehen soll `look` werden. */
   onLook: (index: number, look: Look) => void = () => {};
   private readonly hpFill = element('hp-fill');
@@ -331,7 +340,7 @@ export class Hud {
         root.append(parts.row);
       }
       if (card.grade) {
-        const parts = this.gradeRow(index);
+        const parts = this.gradeRow(index, card.grade.expert !== undefined);
         this.gradeParts.set(index, parts);
         this.fillGrade(parts, card.grade);
         root.append(parts.row);
@@ -400,8 +409,8 @@ export class Hud {
     this.fillLook(parts, look);
   }
 
-  /** Baut den Gradzähler einer Karte; gefüllt wird er von `fillGrade`. */
-  private gradeRow(index: number): GradeParts {
+  /** Baut den Gradzähler einer Karte, mit dem Schalter zwischen Grundmodus und Expertenmodus, wenn `withMode`; gefüllt wird er von `fillGrade`. */
+  private gradeRow(index: number, withMode: boolean): GradeParts {
     const row = document.createElement('div');
     row.className = 'grade';
     const step = (label: string, title: string, delta: number): HTMLButtonElement => {
@@ -426,11 +435,54 @@ export class Hud {
     counter.append(less, value, more);
     const effect = span('note grade-effect', '');
     const cleared = span('note grade-cleared', '');
+    const mode = withMode ? this.modeRow(index) : undefined;
+    if (mode) row.append(mode.row);
     row.append(span('grade-title', 'Grad'), counter, effect, cleared);
-    return { row, less, more, value, effect, cleared };
+    return { row, mode, less, more, value, effect, cleared };
+  }
+
+  /** Baut den Schalter Normal/Experte über dem Gradzähler; gefüllt wird er von `fillGrade`. */
+  private modeRow(index: number): NonNullable<GradeParts['mode']> {
+    const row = document.createElement('div');
+    row.className = 'grade-mode';
+    row.setAttribute('role', 'radiogroup');
+    row.setAttribute('aria-label', 'Modus');
+    const choose = (label: string, on: boolean): HTMLButtonElement => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'look-choice';
+      button.textContent = label;
+      button.title = 'Modus wechseln (E)';
+      button.setAttribute('role', 'radio');
+      button.addEventListener('click', (event) => {
+        // Wie bei den Knöpfen des Zählers: Der Klick gehört dem Schalter, und der Fokus soll nicht am Knopf hängen bleiben.
+        event.stopPropagation();
+        button.blur();
+        this.onExpert(index, on);
+      });
+      return button;
+    };
+    const normal = choose('Normal', false);
+    const expert = choose('Experte', true);
+    const group = document.createElement('div');
+    group.className = 'look-group';
+    group.append(normal, expert);
+    const text = span('note grade-expert', '');
+    row.append(span('grade-title', 'Modus'), group, text);
+    return { row, normal, expert, text };
   }
 
   private fillGrade(parts: GradeParts, grade: ChoiceGrade): void {
+    const { mode } = parts;
+    if (mode && grade.expert) {
+      const { on } = grade.expert;
+      mode.normal.classList.toggle('on', !on);
+      mode.normal.setAttribute('aria-checked', String(!on));
+      mode.expert.classList.toggle('on', on);
+      mode.expert.setAttribute('aria-checked', String(on));
+      mode.text.textContent = on ? grade.expert.text : '';
+      mode.text.hidden = !on;
+    }
     parts.value.textContent = String(grade.value);
     parts.effect.textContent = grade.effect;
     parts.cleared.textContent = grade.cleared;

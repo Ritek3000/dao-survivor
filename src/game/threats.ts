@@ -186,8 +186,11 @@ export class Threats {
     this.strips.spawn({ look: 'dustring', x, z, inner: 0.4, outer: 2.5, innerTo: radius * 0.7, outerTo: radius, color: DARK_DUST, opacity: 0.9, life: seconds });
   }
 
-  /** Der Beginn der Aura eines Bosses (Verschlinger, Stachelträger, Finsterläufer): der Ring des Krähenrufs in der Farbe der Aura. */
-  aura(x: number, z: number, radius: number, color: number): void {
+  /**
+   * Der Beginn der Aura eines Bosses (Verschlinger, Stachelträger, Finsterläufer): der Ring des Krähenrufs in der Farbe der Aura. Ohne Farbe hat er die des
+   * Krähenrufs; so zeigt ihn der Expertenmodus für das Tempo, wenn ein anderer Boss es erbt.
+   */
+  aura(x: number, z: number, radius: number, color: number = CALL): void {
     this.call(x, z, radius, AURA_RING_SECONDS, color);
   }
 

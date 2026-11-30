@@ -31,6 +31,8 @@ export type Action =
   /** Bei der Wahl der Nachtart: den Grad der gewählten Nacht um eins erhöhen oder senken (neben Pfeil hoch und runter). */
   | 'gradeUp'
   | 'gradeDown'
+  /** Bei der Wahl der Nachtart: den Expertenmodus der gewählten Nacht ein- oder ausschalten, sobald er für die Klasse offen ist. */
+  | 'expert'
   /** Bei der Klassenwahl: das Aussehen der gewählten Klasse wechseln (Mann oder Frau). */
   | 'look'
   /** Die Karten einer Auswahl der Reihe nach; sieben gibt es bei der Wahl des Startangriffs. */
@@ -108,8 +110,10 @@ const ACTION_KEYS: Readonly<Record<string, Action>> = {
 
 // Weitere Aktionen, die eine Taste neben ihrer eigenen auslöst: Die Leertaste bestätigt überall wie Enter und markiert im Lager außerdem
 // einen Gegenstand zum Verkauf. Welche der beiden gilt, entscheidet die Stelle, die fragt (siehe `Lager.update`).
+// E schaltet bei der Wahl der Nachtart den Expertenmodus um; im Lager ist es `use`.
 const ALSO_KEYS: Readonly<Record<string, Action>> = {
   Space: 'mark',
+  KeyE: 'expert',
 };
 
 // Die Zeichen + und - liegen je nach Tastatur an anderer Stelle (und am Ziffernblock); darum zählt für sie das Zeichen, nicht die Taste.
