@@ -104,6 +104,12 @@ const CASTING = new THREE.Color(0x9fb4ff);
 const HASTED = new THREE.Color(0xff6a42);
 /** So lange zerfällt ein erschlagener Gegner zu Staub. */
 const FADE_SECONDS = 0.5;
+/**
+ * So oft je Bild wird die Spielfigur aus den Gegnern geschoben, die sie berührt. Steht sie mitten in einem Ring aus Körpern, löst ein
+ * Durchgang nicht alle Überlappungen auf; der Rest bliebe sonst bis zum nächsten Bild und würde am Ende des Bildes die Gegner statt
+ * die Figur verschieben (siehe `Enemies.update`).
+ */
+const BLOCK_PASSES = 3;
 /** Ein Treffer lässt die Figur kurz aufleuchten: Faktor auf ihre Farbe. */
 const FLASH_GAIN = 3;
 /** Gegner knapp außerhalb des Lichtscheins werfen ihren Schatten noch hinein. */
@@ -141,6 +147,9 @@ export class Enemies {
   private appearFrom: Readonly<Record<string, number>> = {};
   /** Der Gegner, für den gerade Nachbarn abgefragt werden. */
   private current: Enemy | null = null;
+  /** Die Stelle der Spielfigur, solange `blockPlayer` sie aus den Gegnern schiebt; und ob dabei etwas zu schieben war. */
+  private blocked: { x: number; z: number } | null = null;
+  private blockMoved = false;
   /** Die Köder, die gerade locken: feste Plätze, die ersten `lureCount` gelten. */
   private readonly lures: Lure[] = [];
   private lureCount = 0;
@@ -254,6 +263,7 @@ export class Enemies {
 
     this.grid.clear();
     for (const enemy of this.alive) this.grid.insert(enemy.x, enemy.z, enemy);
+    this.blockPlayer(player, world);
 
     const playerX = player.position.x;
     const playerZ = player.position.z;
@@ -380,7 +390,8 @@ export class Enemies {
         }
       }
 
-      // Wer die Spielfigur berührt, verletzt sie und bleibt an ihrem Rand stehen.
+      // Wer die Spielfigur berührt, verletzt sie und bleibt an ihrem Rand stehen. Er weicht ihr nicht aus: Dass die Figur ihn nicht
+      // wegschieben kann, stellt `blockPlayer` zu Beginn des Bildes sicher.
       dx = enemy.x - playerX;
       dz = enemy.z - playerZ;
       distance = Math.hypot(dx, dz);
@@ -397,6 +408,51 @@ export class Enemies {
     }
     this.writeInstances(player);
   }
+
+  /**
+   * Die Spielfigur ist ein fester Körper: Läuft sie in einen Gegner, wird sie aufgehalten und gleitet an ihm entlang, statt ihn aus
+   * dem Weg zu schieben. Früher setzte das Ende von `update` jeden Gegner, den die Figur überlappte, an ihren Rand zurück; so
+   * räumte sie die Horde Schritt für Schritt beiseite, und die Gegner konnten sie nie einkreisen. Der Rückstoß der Angriffe
+   * (`damage`) bleibt davon unberührt.
+   *
+   * Das geschieht, bevor sich die Gegner bewegen: Alle stehen noch dort, wo das letzte Bild sie am Rand der Figur zurückließ, und
+   * jede Überlappung stammt aus dem Schritt der Figur. Die Bosse (`driven`) zählen nicht: Sie führen ihre eigenen Regeln, wurden
+   * von der Figur nie beiseitegeschoben, und bei ihrem Ansturm würden sie die Figur sonst vor sich her schieben.
+   */
+  private blockPlayer(player: Player, world: World): void {
+    const position = player.position;
+    this.blocked = position;
+    let moved = false;
+    for (let pass = 0; pass < BLOCK_PASSES; pass++) {
+      this.blockMoved = false;
+      this.grid.query(position.x, position.z, CONFIG.player.radius + LARGEST_RADIUS, this.block);
+      if (!this.blockMoved) break;
+      moved = true;
+    }
+    this.blocked = null;
+    // Die Figur darf dabei nicht in einen Fels oder über den Rand der Welt geraten.
+    if (moved) world.resolve(position, CONFIG.player.radius);
+  }
+
+  private readonly block = (other: Enemy): void => {
+    const player = this.blocked;
+    if (!player || other.driven) return;
+    const dx = player.x - other.x;
+    const dz = player.z - other.z;
+    const minDistance = CONFIG.player.radius + other.type.radius;
+    const distanceSq = dx * dx + dz * dz;
+    if (distanceSq >= minDistance * minDistance) return;
+    this.blockMoved = true;
+    if (distanceSq < 1e-8) {
+      // Exakt übereinander: irgendwohin ausweichen, sonst lösen sie sich nie.
+      player.x += minDistance;
+      return;
+    }
+    const distance = Math.sqrt(distanceSq);
+    const push = (minDistance - distance) / distance;
+    player.x += dx * push;
+    player.z += dz * push;
+  };
 
   /** Die Krallen fahren durch: Wer jetzt in der angekündigten Fläche steht, wird getroffen. */
   private land(enemy: Enemy, strike: EnemyStrike, player: Player): void {
