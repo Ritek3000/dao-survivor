@@ -18,9 +18,9 @@ import { browserTextStore, type TextStore } from './storage';
 
 /**
  * Die Fassung des Formats, die dieser Code schreibt. Fassung 2 kam mit der Nachtart und dem Grad dazu (`night`, `grade`), Fassung 3 mit dem
- * Expertenmodus (`expert`).
+ * Expertenmodus (`expert`); Fassung 4 löste ihn wieder auf (die Dhargass-Nacht ersetzt ihn, siehe `parseRun`).
  */
-export const STATISTIK_VERSION = 3;
+export const STATISTIK_VERSION = 4;
 
 /** Wie eine Nacht endete: Sonnenaufgang erlebt, gefallen (auch verstaubt) oder über das Pausenmenü abgebrochen. */
 export type RunOutcome = 'won' | 'fallen' | 'aborted';
@@ -46,12 +46,6 @@ export interface RunRecord {
   night: string;
   /** Der gewählte Grad der Nacht (0 ist der Grundgrad, siehe `game/grade.ts`); 0 auch dort, wo die Nachtart unbekannt ist. */
   grade: number;
-  /**
-   * Seit Fassung 3: Lief die Nacht im Expertenmodus (siehe `game/grade.ts`)? Sein Grad zählt für sich, ein Grad 2 als Experte ist nicht der Grad 2 der Nachtart.
-   * Die Auswertung (`auswertung.ts`) rechnet sie getrennt von den Nächten des Grundmodus; die Sammelstelle bekommt das Feld nur bei Expertennächten (`sendRun`).
-   * Ältere Nächte waren keine Expertennächte.
-   */
-  expert: boolean;
   outcome: RunOutcome;
   /** Überlebte Sekunden, ganz; höchstens `CONFIG.run.nightSeconds`. */
   seconds: number;
@@ -100,8 +94,9 @@ function shortText(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_ID_LENGTH ? value : null;
 }
 
-/** Die Kennung der gewöhnlichen Nacht (`USUAL_NIGHT` in `game/nights.ts`); der Kern kennt sonst keine Nachtarten. */
+/** Die Kennungen der gewöhnlichen Nacht (`USUAL_NIGHT` in `game/nights.ts`) und der Dhargass-Nacht; der Kern kennt sonst keine Nachtarten. */
 const USUAL_NIGHT_ID = 'gewoehnlich';
+const DHARGASS_NIGHT_ID = 'dhargass';
 
 /** Seit dieser Fassung (Haupt- und Nebenzahl) gibt es Nachtarten; Fassung 0.21.0 brachte Rotnacht, Blaunacht und Regenlicht. */
 const NIGHTS_SINCE: readonly [number, number] = [0, 21];
@@ -137,7 +132,14 @@ function parseRun(raw: unknown): RunRecord | null {
   if (!id || !classId || !outcome) return null;
   const version = typeof raw.version === 'string' ? raw.version.slice(0, 20) : '';
   // Fassung 1 des Protokolls kennt die Nachtart nicht (siehe `legacyNight`); ohne Nachtart gibt es auch keinen Grad.
-  const night = shortText(raw.night) ?? legacyNight(version);
+  let night = shortText(raw.night) ?? legacyNight(version);
+  // Fassung 3 des Protokolls kannte den Expertenmodus (Feld `expert`, 0.36.0 und 0.37.0). Er ist als Dhargass-Nacht aufgegangen: Eine Expertennacht der gewöhnlichen
+  // Nacht war genau deren Regeln, zählt also als Nacht der Dhargass-Nacht (mit ihrem Grad, der für sich zählte). Expertennächte der übrigen Nachtarten haben keine
+  // Entsprechung mehr; sie fallen weg, damit sie die Zähler ihrer Nachtart nicht verfälschen (sie zählten dort nie).
+  if (raw.expert === true) {
+    if (night !== USUAL_NIGHT_ID) return null;
+    night = DHARGASS_NIGHT_ID;
+  }
   return {
     id,
     at: wholeNumber(raw.at, Number.MAX_SAFE_INTEGER),
@@ -145,7 +147,6 @@ function parseRun(raw: unknown): RunRecord | null {
     classId,
     night,
     grade: night ? wholeNumber(raw.grade, MAX_GRADE) : 0,
-    expert: raw.expert === true,
     outcome,
     seconds: wholeNumber(raw.seconds, MAX_SECONDS),
     level: Math.max(1, wholeNumber(raw.level, MAX_LEVEL)),

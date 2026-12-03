@@ -1,6 +1,6 @@
 /**
  * Der Spielstand, der den Neustart überdauern soll: das Gold, die Gegenstände jeder Klasse, die Truhe, der Stand des Händlers und die
- * Grade der Nächte (je Klasse, normal und im Expertenmodus).
+ * Grade der Nächte (je Klasse).
  *
  * Wo er liegt, versteckt `TextStore` (siehe `storage.ts`): im Browser in `localStorage`, in einer Desktop-Hülle
  * später etwa in einer Datei; dafür gibt es `useSavegameStore`. Gespeichert wird als JSON mit Versionsnummer.
@@ -21,12 +21,13 @@
 import { browserTextStore, type TextStore } from './storage';
 
 /** Die Fassung des Formats, die dieser Code schreibt. */
-export const SAVEGAME_VERSION = 10;
+export const SAVEGAME_VERSION = 11;
 /**
  * Stände von einer älteren Fassung als dieser werden vor dem Heben gesichert. Das Heben von Fassung 6 auf 7, von 7 auf 8, von 8 auf 9 und von 9 auf 10
- * verwirft nichts; die Sicherung aus der Umstellung auf Fassung 6 (die Ränge der Steigerungen) soll darum nicht davon überschrieben werden.
+ * verwirft nichts; das von 10 auf 11 dagegen die Grade des Regenlichts und des Expertenmodus der übrigen Nachtarten (siehe `von10auf11`), und die Sicherung
+ * soll sie auffangen. Sie ersetzt dabei die Sicherung aus der Umstellung auf Fassung 6; deren Ränge der Steigerungen sind längst als Gold erstattet.
  */
-const BACKUP_BELOW = 6;
+const BACKUP_BELOW = 11;
 
 /** Obergrenze für einen Rang der entfallenen Steigerungen beim Lesen; schützt vor Unsinn in einer von Hand bearbeiteten Datei. */
 const MAX_STORED_RANK = 99;
@@ -97,14 +98,10 @@ export interface Savegame {
   /**
    * Seit Fassung 8 die Grade der Nächte, seit Fassung 10 je Klasse: Klasse (Kennung) → Nachtart (Kennung) → höchster geschaffter Grad (siehe
    * `game/grade.ts`). Eine Nachtart ohne Eintrag wurde von der Klasse noch nie geschafft; Grad 0 ist der Grundgrad, also bedeutet ein Eintrag von 0:
-   * Grad 0 geschafft, Grad 1 wählbar. Kennungen, die das Spiel nicht kennt, bleiben stehen.
+   * Grad 0 geschafft, Grad 1 wählbar. Kennungen, die das Spiel nicht kennt, bleiben stehen. Die Dhargass-Nacht steht hier wie jede andere Nachtart;
+   * Fassung 10 hatte für den Expertenmodus noch eine eigene Tabelle (`expert`), die Fassung 11 auflöst.
    */
   grades: Record<string, Record<string, number>>;
-  /**
-   * Seit Fassung 10: der Zähler des Expertenmodus, gebaut wie `grades` (Klasse → Nachtart → höchster geschaffter Grad). Der Expertenmodus einer Nachtart zählt
-   * für sich: Er hat eigene Grade, und sein Grad 0 ist der erste Sieg im Expertenmodus.
-   */
-  expert: Record<string, Record<string, number>>;
 }
 
 export type SavegameStore = TextStore;
@@ -123,7 +120,7 @@ export function useSavegameStore(next: SavegameStore, nextBackup: SavegameStore 
 }
 
 export function emptySavegame(): Savegame {
-  return { version: SAVEGAME_VERSION, gold: 0, items: emptyItems(), refund: 0, grades: {}, expert: {} };
+  return { version: SAVEGAME_VERSION, gold: 0, items: emptyItems(), refund: 0, grades: {} };
 }
 
 function emptyItems(): StoredItems {
@@ -171,6 +168,7 @@ function savegameFromRecord(parsed: Record<string, unknown>): Savegame {
   if (version < 8) raw = von7auf8(raw);
   if (version < 9) raw = von8auf9(raw);
   if (version < 10) raw = von9auf10(raw);
+  if (version < 11) raw = von10auf11(raw);
 
   if (typeof raw.version === 'number' && Number.isFinite(raw.version)) {
     // Ein Stand aus einer neueren Fassung wird so gut gelesen wie möglich, seine Nummer aber nicht zurückgesetzt.
@@ -180,7 +178,6 @@ function savegameFromRecord(parsed: Record<string, unknown>): Savegame {
   save.refund = wholeNumber(raw.refund, Number.MAX_SAFE_INTEGER);
   save.items = parseItems(raw.items);
   save.grades = parseGradeTable(raw.grades);
-  save.expert = parseGradeTable(raw.expert);
   return save;
 }
 
@@ -283,14 +280,44 @@ function von8auf9(raw: Record<string, unknown>): Record<string, unknown> {
 const CLASSES_UNTIL_V9: readonly string[] = ['kaempfer', 'wildnislaeufer', 'magier'];
 
 /**
- * Fassung 10: Jede Klasse schaltet die Grade selbst frei, und der Expertenmodus hat einen eigenen Zähler. Wer Grade hatte, behält sie: Der alte gemeinsame
- * Stand ging an jede der drei Klassen, die es bis Fassung 9 gab, denn wer ihn erreicht hat, ist nicht mehr zu erkennen. Der Expertenmodus beginnt leer.
+ * Fassung 10: Jede Klasse schaltet die Grade selbst frei, und der Expertenmodus hat einen eigenen Zähler (`expert`). Wer Grade hatte, behält sie: Der alte
+ * gemeinsame Stand ging an jede der drei Klassen, die es bis Fassung 9 gab, denn wer ihn erreicht hat, ist nicht mehr zu erkennen. Der Expertenmodus beginnt leer.
+ * (Fassung 11 löst ihn wieder auf, siehe `von10auf11`.)
  */
 function von9auf10(raw: Record<string, unknown>): Record<string, unknown> {
   const shared = parseNightGrades(raw.grades);
   const grades: Record<string, Record<string, number>> = {};
   if (Object.keys(shared).length > 0) for (const classId of CLASSES_UNTIL_V9) grades[classId] = { ...shared };
   return { ...raw, version: 10, grades, expert: {} };
+}
+
+/** Die gewöhnliche Nacht und die Dhargass-Nacht (`game/nights.ts`), hier als Text: Dieser Teil kennt sonst keine Nachtarten. */
+const USUAL_NIGHT_ID = 'gewoehnlich';
+const DHARGASS_NIGHT_ID = 'dhargass';
+/** Nachtarten, die es mit Fassung 11 nicht mehr gibt (das Regenlicht), eingefroren wie `CLASSES_UNTIL_V9`; ihre Grade fallen beim Heben weg. */
+const RETIRED_NIGHTS: readonly string[] = ['regenlicht'];
+
+/**
+ * Fassung 11: Der Expertenmodus ist keine Wahl mehr, sondern die **Dhargass-Nacht**: die gewöhnliche Nacht mit weitergegebenen Boss-Auren. Wer den Expertenmodus
+ * der gewöhnlichen Nacht gespielt hat, behält seine Grade: Der Zähler (`expert`, Nachtart `gewoehnlich`) wird zum Zähler der Dhargass-Nacht in `grades`.
+ * Verworfen werden die Grade des Expertenmodus der übrigen Nachtarten (Rot-, Blau- und Regenlicht-Nacht: Eine Nachtart mit weitergegebenen Auren gibt es nur noch
+ * als Dhargass-Nacht, und ihre Regeln sind andere) und die des Regenlichts, das es nicht mehr gibt. Darum sichert `loadSavegame` den Stand vorher (`BACKUP_BELOW`).
+ */
+function von10auf11(raw: Record<string, unknown>): Record<string, unknown> {
+  const normal = parseGradeTable(raw.grades);
+  const expert = parseGradeTable(raw.expert);
+  const grades: Record<string, Record<string, number>> = {};
+  for (const classId of new Set([...Object.keys(normal), ...Object.keys(expert)])) {
+    const perClass: Record<string, number> = {};
+    for (const [night, grade] of Object.entries(normal[classId] ?? {})) {
+      if (!RETIRED_NIGHTS.includes(night)) perClass[night] = grade;
+    }
+    const expertGrade = expert[classId]?.[USUAL_NIGHT_ID];
+    if (expertGrade !== undefined) perClass[DHARGASS_NIGHT_ID] = Math.max(perClass[DHARGASS_NIGHT_ID] ?? 0, expertGrade);
+    if (Object.keys(perClass).length > 0) grades[classId] = perClass;
+  }
+  const { expert: _expert, ...rest } = raw;
+  return { ...rest, version: 11, grades };
 }
 
 /** Liest die Grade einer Klasse (Nachtart → Grad); ein Eintrag, der keine Zahl ab 0 ist, fällt weg (er würde sonst als geschaffter Grad 0 gelten). */
@@ -395,12 +422,10 @@ export interface SavegameSummary {
   nights: number;
 }
 
-/** Die Nachtarten, in denen irgendeine Klasse schon einen Grad geschafft hat (normal oder als Experte). */
+/** Die Nachtarten, in denen irgendeine Klasse schon einen Grad geschafft hat. */
 export function gradedNights(save: Savegame): Set<string> {
   const nights = new Set<string>();
-  for (const table of [save.grades, save.expert]) {
-    for (const perClass of Object.values(table)) for (const night of Object.keys(perClass)) nights.add(night);
-  }
+  for (const perClass of Object.values(save.grades)) for (const night of Object.keys(perClass)) nights.add(night);
   return nights;
 }
 

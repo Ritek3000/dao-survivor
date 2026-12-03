@@ -4,8 +4,8 @@
  * (`fetchOverview`). Alles läuft über die REST-Schnittstelle von Supabase mit `fetch`, ohne Bibliothek.
  *
  * Was gesendet wird, ist die Nacht aus dem Protokoll (`statistik.ts`) ohne den Zeitpunkt (den setzt der Server): Klasse, Nachtart,
- * Grad, Ausgang, Zeit, Stufe, Stärkungen, Segen und Ränge der Fertigkeiten, dazu die zufällige Kennung der Nacht, die Fassung
- * des Spiels und bei Nächten im Expertenmodus das Feld `expert`.
+ * Grad, Ausgang, Zeit, Stufe, Stärkungen, Segen und Ränge der Fertigkeiten, dazu die zufällige Kennung der Nacht und die Fassung
+ * des Spiels.
  * Kein Name, keine Kennung des Geräts, nichts vom Spielstand.
  *
  * Das Senden ist standardmäßig an, ohne Rückfrage, und lässt sich in den Optionen abschalten (`Settings.data.share`, siehe
@@ -14,7 +14,7 @@
  */
 
 import { CONFIG } from '../config';
-import { parseAuswertungen, type Auswertungen } from './auswertung';
+import { parseAuswertung, type Auswertung } from './auswertung';
 import type { RunRecord } from './statistik';
 
 /** Ein Fehler der Sammelstelle mit einem Satz, den die globale Seite dem Leser zeigen kann. */
@@ -37,11 +37,7 @@ async function request(path: string, body: unknown, extra: Record<string, string
   }
 }
 
-/**
- * Schickt eine Nacht an die Sammelstelle. Ohne Rückmeldung: Ein Fehler steht nur in der Konsole. Das Feld `expert` geht nur mit, wenn die Nacht im
- * Expertenmodus lief: Eine Datenbank, die noch den Stand vor 0.37.0 hat (ohne die Spalte), nimmt dann weiter alle Nächte des Grundmodus an und weist nur die
- * des Expertenmodus ab (siehe `tools/supabase/statistik.sql`).
- */
+/** Schickt eine Nacht an die Sammelstelle. Ohne Rückmeldung: Ein Fehler steht nur in der Konsole. */
 export function sendRun(run: RunRecord): void {
   const payload = {
     id: run.id,
@@ -57,7 +53,6 @@ export function sendRun(run: RunRecord): void {
     upgrades: run.upgrades,
     segen: run.segen,
     skills: run.skills,
-    ...(run.expert ? { expert: true } : {}),
   };
   request('/rest/v1/runs', payload, { Prefer: 'return=minimal' })
     .then((response) => {
@@ -68,7 +63,7 @@ export function sendRun(run: RunRecord): void {
 }
 
 /** Liest die Zähler aller Spieler; `token` ist der Schlüssel aus dem Link der globalen Seite. */
-export async function fetchOverview(token: string): Promise<Auswertungen> {
+export async function fetchOverview(token: string): Promise<Auswertung> {
   let response: Response;
   try {
     response = await request('/rest/v1/rpc/stats_overview', { token });
@@ -78,7 +73,7 @@ export async function fetchOverview(token: string): Promise<Auswertungen> {
   if (response.status === 403) throw new SammelstelleError('Der Schlüssel im Link stimmt nicht.');
   if (!response.ok) throw new SammelstelleError(`Die Sammelstelle hat mit Fehler ${response.status} geantwortet.`);
   try {
-    return parseAuswertungen(await response.json());
+    return parseAuswertung(await response.json());
   } catch {
     throw new SammelstelleError('Die Antwort der Sammelstelle war unlesbar.');
   }

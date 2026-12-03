@@ -6,9 +6,9 @@
  * Nur für die Entwicklung. In der Browser-Konsole:
  *   __messlauf.start()                               alle Klassen, je drei Nächte
  *   __messlauf.start({ nights: 5, classes: [2] })    nur der Magier, fünf Nächte
- *   __messlauf.start({ nacht: 'rotnacht' })          alle Nächte in der Rotnacht (siehe `nights.ts`)
- *   __messlauf.start({ nacht: 'blaunacht', grad: 3 })  dasselbe im Grad 3 (siehe `grade.ts`; der Grad muss nicht freigeschaltet sein)
- *   __messlauf.start({ nacht: 'rotnacht', experte: true })  im Expertenmodus: Die Bosse geben ihre Auren weiter
+ *   __messlauf.start({ nacht: 'rotnacht' })          alle Nächte in der Dundar-Nacht (Kennung `rotnacht`, siehe `nights.ts`)
+ *   __messlauf.start({ nacht: 'blaunacht', grad: 3 })  dasselbe in der Branjur-Nacht im Grad 3 (siehe `grade.ts`; der Grad muss nicht freigeschaltet sein)
+ *   __messlauf.start({ nacht: 'dhargass' })          alle Nächte in der Dhargass-Nacht: Die Bosse geben ihre Auren weiter
  *   __messlauf.start({ ausruestung: 'rar' })         alle neun Plätze jeder Klasse mit rar gewürfelten Gegenständen belegt
  *   __messlauf.start({ evolution: 'axthieb', classes: [0] })   der Kämpfer trägt den legendären Ring der Evolution des Axthiebs und beginnt mit diesem Angriff auf Rang 4
  *   __messlauf.start({ fokus: 'axthieb', classes: [0] })       dasselbe ohne Ring: Der Angriff endet bei Rang 5 (zum Vergleich mit der Evolution)
@@ -98,8 +98,6 @@ interface Internals {
   /** Die Grade der Nächte; die Messung schreibt sie nicht in den Spielstand und wählt den Grad der Probenacht selbst. */
   grade: { persist: boolean; reload(): void };
   chosenGrade: Map<string, number>;
-  /** Ob der Expertenmodus gewählt ist, je Nachtart; die Messung wählt ihn selbst (und ohne ihn freigeschaltet zu haben). */
-  chosenExpert: Map<string, boolean>;
   ausruestung: Ausruestung;
   beute: {
     settle(): { gold: number; items: { item: { rarity: Rarity } }[] };
@@ -149,8 +147,6 @@ export interface NightResult {
   klasse: string;
   /** Der Grad der Nacht (0 ist der Grundgrad). */
   grad: number;
-  /** Lief die Nacht im Expertenmodus? */
-  experte: boolean;
   /** Überlebte Sekunden; eine volle Nacht hat `CONFIG.run.nightSeconds`. */
   ueberlebt: number;
   gewonnen: boolean;
@@ -216,12 +212,10 @@ interface Options {
   evolution?: string;
   /** Wie `evolution`, nur ohne den Ring: Der Angriff beginnt auf Rang 4 und endet bei Rang 5. Der Vergleichswert zur Evolution. */
   fokus?: string;
-  /** Die Nachtart, in der alle Nächte der Messung spielen (`'rotnacht'`, `'blaunacht'`, `'regenlicht'`); ohne Angabe die gewöhnliche. */
+  /** Die Nachtart, in der alle Nächte der Messung spielen (`'rotnacht'`, `'blaunacht'`, `'dhargass'`); ohne Angabe die gewöhnliche. */
   nacht?: NightId;
   /** Der Grad, in dem alle Nächte der Messung spielen (siehe `grade.ts`); ohne Angabe 0. Er muss nicht freigeschaltet sein. */
   grad?: number;
-  /** Spielt die Messung im Expertenmodus (die Bosse geben ihre Auren weiter, siehe `auren.ts`)? Er muss nicht freigeschaltet sein; ohne Angabe nein. */
-  experte?: boolean;
   seed?: number;
 }
 
@@ -328,7 +322,6 @@ async function playNight(
   maxSeconds: number,
   nightId: NightId,
   grade: number,
-  expert: boolean,
   focus?: string,
 ): Promise<NightResult> {
   const g = game as unknown as Internals;
@@ -338,7 +331,6 @@ async function playNight(
   const result: NightResult = {
     klasse: playerClass.name,
     grad: grade,
-    experte: expert,
     ueberlebt: 0,
     gewonnen: false,
     todesursache: '',
@@ -391,7 +383,6 @@ async function playNight(
   if (g.phase === 'night') {
     // Die Wahl der Nacht beginnt beim höchsten freien Grad; die Messung nimmt ihren eigenen.
     g.chosenGrade.set(nightId, grade);
-    g.chosenExpert.set(nightId, expert);
     g.pick(Math.max(0, NIGHTS.findIndex((night) => night.id === nightId)));
   }
   // Mit einem Angriff im Blick beginnt die Nacht mit ihm auf Rang 4: Sonst käme er in einer Nacht selten bis Rang 5, und es ließe sich nichts messen.
@@ -581,7 +572,7 @@ export function installMesslauf(game: Game): void {
           for (let night = 1; night <= nights; night++) {
             api.status = `${CLASSES[classIndex]?.name ?? '?'}, Nacht ${night} von ${nights}`;
             (game as unknown as Internals).nextSeed = runSeed++;
-            api.results.push(await playNight(game, classIndex, random, options.maxSeconds ?? Infinity, options.nacht ?? 'gewoehnlich', options.grad ?? 0, options.experte ?? false, owner === CLASSES[classIndex] ? focus : undefined));
+            api.results.push(await playNight(game, classIndex, random, options.maxSeconds ?? Infinity, options.nacht ?? 'gewoehnlich', options.grad ?? 0, owner === CLASSES[classIndex] ? focus : undefined));
           }
         }
         api.status = 'fertig';

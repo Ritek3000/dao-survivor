@@ -10,7 +10,7 @@
  * Der Boss setzt seine Aura in jedem Bild neu (`set`), mit sich als Träger, solange er lebt, und ohne Träger, sobald er gefallen ist; so endet sie
  * von selbst. Wer sie liest, fragt `factor(id, enemy)`: Für den Träger gilt 1. Es entsteht nie etwas Neues; die vier Auren haben feste Plätze.
  *
- * Im Expertenmodus (siehe `grade.ts`) erbt der nächste Boss die Aura eines gefallenen: `inherit` macht ihn zum Träger, sobald der Besitzer gefallen ist. Eine Aura
+ * In der Dhargass-Nacht (siehe `nights.ts`, `NightRules.passAuras`) erbt der nächste Boss die Aura eines gefallenen: `inherit` macht ihn zum Träger, sobald der Besitzer gefallen ist. Eine Aura
  * hat dabei weiter genau einen Träger; sie wandert nur von einem Boss zum nächsten und wirkt erst, wenn der Erbe da ist. Der Erbe ist von ihr ausgenommen
  * wie jeder Träger, strahlt sie aber auf alle anderen aus.
  */
@@ -46,7 +46,7 @@ export class Auren {
   }
 
   /**
-   * Expertenmodus: Der Besitzer der Aura `id` ist gefallen, und `heir` trägt sie nun an seiner Stelle (ein Boss, der noch lebt). Ohne Erben (`null`, der nächste Boss
+   * Dhargass-Nacht: Der Besitzer der Aura `id` ist gefallen, und `heir` trägt sie nun an seiner Stelle (ein Boss, der noch lebt). Ohne Erben (`null`, der nächste Boss
    * ist noch nicht da) wirkt sie nicht, bis er erscheint; das Spiel ruft es jedes Bild nach den Bossen auf (`Game.passAuras`), denn der gefallene Besitzer
    * setzt sie dort auf „niemand“ zurück. Der Faktor ist der des Besitzers, so wie er ihn zuletzt gemeldet hat.
    */
