@@ -56,17 +56,6 @@
   gap: 10px;
 }
 
-/* Der Schalter Normal | Experte über den Reitern. (Nicht `.mode` nennen: Den Namen belegt das Lager in lager.css.) */
-.stats-tabs.stats-modes {
-  margin-bottom: 10px;
-}
-
-/* Dreifach gewählt, damit die Abstände vor `.stats .stats-note` (8px nur oben, steht weiter unten) gelten. */
-.stats .stats-note.stats-mode-note {
-  text-align: center;
-  margin: 0 0 14px;
-}
-
 .stats-tabs.sub .stats-tab {
   padding: 5px 14px;
   font-size: 15px;

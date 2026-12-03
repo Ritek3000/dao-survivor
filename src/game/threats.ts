@@ -188,7 +188,7 @@ export class Threats {
 
   /**
    * Der Beginn der Aura eines Bosses (Verschlinger, Stachelträger, Finsterläufer): der Ring des Krähenrufs in der Farbe der Aura. Ohne Farbe hat er die des
-   * Krähenrufs; so zeigt ihn der Expertenmodus für das Tempo, wenn ein anderer Boss es erbt.
+   * Krähenrufs; so zeigt ihn die Dhargass-Nacht für das Tempo, wenn ein anderer Boss es erbt.
    */
   aura(x: number, z: number, radius: number, color: number = CALL): void {
     this.call(x, z, radius, AURA_RING_SECONDS, color);

@@ -5,11 +5,10 @@
  * Grade selbst frei: Was der Kämpfer geschafft hat, öffnet der Magierin nichts. Was ein Grad an der Nacht ändert, steht in `nights.ts` (`rulesAt`)
  * und in `CONFIG.grade`.
  *
- * Neben dem Zähler der Nachtart gibt es den **Expertenmodus**: Er steht für eine Klasse und eine Nachtart offen, sobald sie die Nachtart im Grundmodus
- * geschafft hat (`CONFIG.grade.expertFrom`), und hat einen eigenen Zähler mit denselben Regeln. Der Grad wirkt dort wie sonst; dazu geben die Bosse ihre
- * Auren weiter (siehe `auren.ts`, `Game.passAuras`). Ein Sieg im Expertenmodus zählt nur dort.
+ * Auch die Dhargass-Nacht (siehe `nights.ts`), in der die Bosse ihre Auren weitergeben, zählt wie jede andere Nachtart für sich: Es gibt keinen Schalter für
+ * einen eigenen Modus mehr, und ihre Grade stehen unter ihrer Kennung neben denen der übrigen Nächte.
  *
- * Gespeichert wird im Spielstand (`core/savegame.ts`, Felder `grades` und `expert`); darum nehmen Sicherungsdatei, Laden und "Neues Spiel" die Grade mit.
+ * Gespeichert wird im Spielstand (`core/savegame.ts`, Feld `grades`); darum nehmen Sicherungsdatei, Laden und "Neues Spiel" die Grade mit.
  * Die Klasse folgt dem Muster der Geldbörse (`boerse.ts`): Sie liest vor jeder Änderung den gespeicherten Stand neu, damit zwei offene
  * Tabs einander nichts überschreiben, und schreibt nichts, solange `persist` aus ist (der Messlauf).
  */
@@ -26,9 +25,6 @@ export function describeGrade(grade: number): string {
   return `Gegner: Leben\u00a0+${percent(CONFIG.grade.enemyHp)}\u00a0%, Schaden\u00a0+${percent(CONFIG.grade.enemyDamage)}\u00a0%`;
 }
 
-/** Was der Expertenmodus an der Nacht ändert, für die Karte. */
-export const EXPERT_TEXT = 'Die Auren der Bosse gehen von Boss zu Boss: Ein gefallener Boss vererbt seine Aura an den nächsten.';
-
 export class Grade {
   /** Der Messlauf spielt Nächte im Zeitraffer und schaltet das Speichern ab, damit seine Proben die echten Grade nicht verändern. */
   persist = true;
@@ -39,27 +35,17 @@ export class Grade {
     this.save = loadSavegame();
   }
 
-  /** Der Zähler des Modus: der des Grundmodus oder der des Expertenmodus. */
-  private table(expert: boolean): Record<string, Record<string, number>> {
-    return expert ? this.save.expert : this.save.grades;
-  }
-
   /** Der höchste Grad, den die Klasse in dieser Nachtart geschafft hat; -1, wenn noch keiner. */
-  cleared(classId: string, night: string, expert = false): number {
-    return this.table(expert)[classId]?.[night] ?? -1;
+  cleared(classId: string, night: string): number {
+    return this.save.grades[classId]?.[night] ?? -1;
   }
 
   /** Der höchste Grad, den die Klasse wählen darf: der geschaffte plus 1, höchstens `CONFIG.grade.max`. */
-  highest(classId: string, night: string, expert = false): number {
-    return Math.min(CONFIG.grade.max, this.cleared(classId, night, expert) + 1);
+  highest(classId: string, night: string): number {
+    return Math.min(CONFIG.grade.max, this.cleared(classId, night) + 1);
   }
 
-  /** Steht der Expertenmodus der Nachtart für die Klasse offen? Ja, sobald sie die Nachtart im Grundmodus bis `CONFIG.grade.expertFrom` geschafft hat. */
-  expertOpen(classId: string, night: string): boolean {
-    return this.cleared(classId, night) >= CONFIG.grade.expertFrom;
-  }
-
-  /** Gibt es irgendeine Klasse mit einem geschafften Grad, im Grundmodus oder als Experte? */
+  /** Gibt es irgendeine Klasse mit einem geschafften Grad? */
   hasAny(): boolean {
     this.refresh();
     return gradedNights(this.save).size > 0;
@@ -72,18 +58,18 @@ export class Grade {
   }
 
   /**
-   * Hält fest, dass die Klasse die Nachtart in diesem Grad geschafft hat, im Grundmodus oder (`expert`) als Experte. Ein Grad, der nicht über dem bisher
-   * geschafften liegt, ändert nichts. Gibt `true` zurück, wenn dadurch ein höherer Grad zur Wahl steht.
+   * Hält fest, dass die Klasse die Nachtart in diesem Grad geschafft hat. Ein Grad, der nicht über dem bisher geschafften liegt, ändert nichts.
+   * Gibt `true` zurück, wenn dadurch ein höherer Grad zur Wahl steht.
    */
-  record(classId: string, night: string, grade: number, expert = false): boolean {
+  record(classId: string, night: string, grade: number): boolean {
     this.refresh();
     const reached = Math.min(CONFIG.grade.max, Math.max(0, Math.floor(grade)));
-    if (reached <= this.cleared(classId, night, expert)) return false;
-    const before = this.highest(classId, night, expert);
-    const table = this.table(expert);
+    if (reached <= this.cleared(classId, night)) return false;
+    const before = this.highest(classId, night);
+    const table = this.save.grades;
     (table[classId] ?? (table[classId] = {}))[night] = reached;
     this.persistNow();
-    return this.highest(classId, night, expert) > before;
+    return this.highest(classId, night) > before;
   }
 
   /**

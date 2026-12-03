@@ -581,7 +581,7 @@ export class Enemies {
    * endet), rechnen sich `hp` und `maxHp` der Lebenden um den Quotienten um: Wer zur Hälfte erschlagen ist, bleibt es, und die Hinrichtung der Evolutionen
    * misst weiter am Anteil. Wer später entsteht, bekommt den Faktor in `fresh` mit, damit er beim Ende der Aura ebenso zurückgerechnet wird.
    * Den Träger rechnet nichts um: Beim Beginn der Aura steht er unter den Lebenden und bleibt ausgenommen, beim Ende ist er schon gefallen.
-   * Im Expertenmodus kann der Träger wechseln, ohne dass sich der Faktor ändert (der Erbe lebt schon, wenn der Besitzer fällt): Dann rechnet sich der neue
+   * In der Dhargass-Nacht kann der Träger wechseln, ohne dass sich der Faktor ändert (der Erbe lebt schon, wenn der Besitzer fällt): Dann rechnet sich der neue
    * Träger zurück, denn er war bis eben einer von den anderen, und ein noch lebender alter Träger hoch.
    */
   private syncLife(): void {

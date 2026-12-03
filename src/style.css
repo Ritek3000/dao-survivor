@@ -674,20 +674,6 @@ body[data-vitals='bottom-left'] #debug {
   border-top: 1px solid var(--line);
 }
 
-.card .grade-mode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.card .grade-expert {
-  text-align: center;
-}
-
 .card .grade-title {
   font-size: 14px;
   letter-spacing: 0.14em;

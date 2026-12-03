@@ -94,7 +94,6 @@ So funktioniert der Upload:
 | 1, 2, 3 oder Pfeile, Enter (auch Leertaste) | Klasse und Stärkungen wählen, Bestätigen; beim Startangriff gelten 1 bis 7; in der Anleitung blättern Auf und Ab |
 | 1 bis 4 (bei der Nachtart) | Nachtart wählen; Esc führt jeweils einen Schritt zurück |
 | Pfeil hoch und runter, W und S oder + und − (bei der Nachtart) | Grad der gewählten Nachtart ändern, sobald die Klasse sie einmal geschafft hat (siehe [Grade der Nächte](#grade-der-nächte)) |
-| E (bei der Nachtart)       | Expertenmodus der gewählten Nachtart ein- oder ausschalten, sobald die Klasse die Nachtart geschafft hat (siehe [Expertenmodus](#expertenmodus)) |
 | R, X (beim Stufenaufstieg) | Karten neu würfeln; eine Karte verbannen (danach die Karte wählen, X oder Esc bricht ab) |
 | F (bei der Klassenwahl)    | Aussehen der gewählten Klasse wechseln: Mann oder Frau (siehe [Mann und Frau](#mann-und-frau)) |
 | L oder U                   | Lager öffnen: Ausrüstung, Truhe und Händler (bei der Klassenwahl und am Ende der Nacht; sobald es Gegenstände oder Gold gibt, siehe [Gegenstände](#gegenstände)). U war die Taste der entfallenen Steigerungen |
@@ -195,12 +194,11 @@ wandert als Ganzes; was dort sonst stünde (Hinweis, Tonmeldung, Feuer entzünde
 **Statistik** (Startbildschirm): zeigt die eigenen Nächte in Reitern: einer Übersicht, je einer Seite für jede Klasse, *Nachtarten* und *Höchster Grad*. Die Übersicht nennt, wie oft jede
 Klasse gespielt wurde (Zahl und Anteil), mit Siegen und mittlerer überlebter Zeit. Die Seite einer Klasse zeigt ihre Nächte (gespielt, Siege, Gefallen,
 Abgebrochen, Ø überlebt), den Rang jeder Fertigkeit am Ende der Nacht, die erreichten Stufen, die gewählten Stärkungen und die gewährten Segen, jeweils mit Zahl
-und Anteil. Darüber wählen Unterreiter *Gesamt* (alle Nächte der Klasse) oder eine Nachtart (*Gewöhnliche Nacht*, *Rotnacht*, *Blaunacht*, *Regenlicht*, je mit der Zahl der Nächte); in einer Nachtart, die die Klasse
+und Anteil. Darüber wählen Unterreiter *Gesamt* (alle Nächte der Klasse) oder eine Nachtart (*Gewöhnliche Nacht*, *Dundar-Nacht*, *Branjur-Nacht*, *Dhargass-Nacht*, je mit der Zahl der Nächte); in einer Nachtart, die die Klasse
 in mehreren Graden gespielt hat, erscheint darunter eine Gradauswahl (*Alle Grade*, *Grad 0*, *Grad 1* …), und die Seite zeigt dieselben Angaben nur für diese Auswahl. Der gewählte Unterreiter bleibt beim Wechsel der Klasse
 stehen, damit man Klassen vergleichen kann. Die Seite *Höchster Grad* nennt je Nachtart den höchsten Grad, in dem sie geschafft wurde (die Sonne ging auf), mit der Klasse, die ihn zuerst geschafft hat, und dem Tag.
 Die Seite *Nachtarten* führt jede Nachtart und darunter jeden gespielten Grad in einer Tabelle (Nächte, Anteil, Siege, Siegquote, Ø überlebt, Ø Stufe); ein Klick auf eine Zeile zeigt darunter
 Nächte, erreichte Stufen, Stärkungen und Segen dieser Nachtart bzw. dieses Grads (ohne Fertigkeiten, die gehören einer Klasse). Links und Rechts wechseln den Reiter, Auf und Ab blättern (`Menus.showStats`, `Menus.scrollPage`). Siehe [Statistik](#statistik). Die *Optionen* haben die Gruppe *Daten* (Häkchen „Statistik anonym senden“).
-Über den Reitern steht der Schalter *Normal | Experte* (Klick oder E): Er zeigt dieselbe Statistik einmal für die Nächte im Grundmodus und einmal für die im [Expertenmodus](#expertenmodus); beide zählen getrennt.
 
 Alle Einstellungen bleiben erhalten (`localStorage`, Schlüssel `dao-survivor.einstellungen`, siehe `src/core/settings.ts`); Stände ohne die Stelle der
 Lebensgruppe gelten als „oben links“, Stände ohne die Stufe des Auto-Verkaufs als „nur Normale“. Die Menüs stehen in `index.html`, bedient werden sie von `src/ui/menus.ts`; was ein Knopf bewirkt,
@@ -257,70 +255,79 @@ Die Wahl wird nicht gespeichert (kein Eingriff in den Spielstand). Wer nicht mit
 ## Nachtarten
 
 Nach dem Startangriff wählt man die **Nachtart** (neue Phase `'night'`, `Game.openNight`). Jede hat eine Regel, ein Risiko und einen Lohn; schwerere Nächte zahlen besser, so dass die Schwierigkeit eine Entscheidung ist
-und kein Pech. Vorgewählt ist die zuletzt gewählte der Sitzung (nicht gespeichert), sonst die gewöhnliche. Eine besondere Nacht nennt sich im Bild und über der Uhr („Rotnacht · Sonnenaufgang in“) und im Endbild.
+und kein Pech. Vorgewählt ist die zuletzt gewählte der Sitzung (nicht gespeichert), sonst die gewöhnliche. Eine besondere Nacht nennt sich im Bild und über der Uhr („Dundar-Nacht · Sonnenaufgang in“) und im Endbild.
 
 | Nachtart | Anlass (Wiki) | Regel | Lohn |
 | -------- | ------------- | ----- | ---- |
 | Gewöhnliche Nacht | – | unverändert | wie gewohnt |
-| Rotnacht | Kalender: Dundar steht voll am Himmel | Gegner 20 % schneller, du schlägst 10 % schneller zu (Abklingzeit × 1/1,1), die Rast im Licht heilt nur halb | Gold × 1,3 |
-| Blaunacht | Kalender: Branjur steht voll am Himmel | Gegner 20 % seltener (Rate × 0,8), mit 50 % mehr Leben; Dhargass-Priester ab 120 s statt 240 s | Erfahrung × 1,3 |
-| Regenlicht | Wetter: nach kräftigem Regen ist der Himmel heller | Verstaubung halb so schnell, vier statt sieben Schwaden, Gegner mit 20 % mehr Leben | Gold × 0,9 |
+| Dundar-Nacht | Kalender: Dundar steht voll am Himmel | Gegner 20 % schneller, du schlägst 10 % schneller zu (Abklingzeit × 1/1,1), die Rast im Licht heilt nur halb | Gold × 1,3 |
+| Branjur-Nacht | Kalender: Branjur steht voll am Himmel | Gegner 20 % seltener (Rate × 0,8), mit 50 % mehr Leben; Dhargass-Priester ab 120 s statt 240 s | Erfahrung × 1,3 |
+| Dhargass-Nacht | Dhargass, der dunkle Mond, steht am Himmel (`finsternis.md`) | wie die gewöhnliche Nacht, aber die Bosse geben ihre Auren weiter (siehe [Die Dhargass-Nacht](#die-dhargass-nacht)) | Gold × 1,5 |
 
-**Abweichung von der Lore, Vorschläge.** Im Wiki bestimmt der Kalender, wann Rot- und Blaunacht sind; im Spiel wählt man die Nacht. Die Wirkungen und Zahlen sind Vorschläge und Startwerte für den Messlauf, nicht aus dem Wiki.
+**Abweichung von der Lore, Vorschläge.** Im Wiki bestimmt der Kalender, wann Dundar und Branjur voll am Himmel stehen; im Spiel wählt man die Nacht. Die Wirkungen und Zahlen sind Vorschläge und Startwerte für den Messlauf, nicht aus dem Wiki.
+
+**Namen und Kennungen.** Seit 0.38.0 heißen die Rotnacht *Dundar-Nacht* und die Blaunacht *Branjur-Nacht*; das Regenlicht ist entfallen, an seiner Stelle steht die *Dhargass-Nacht*. Umbenannt sind nur die Namen: Die Kennungen im Code, im Spielstand, im Protokoll und in der Sammelstelle bleiben `rotnacht` und `blaunacht`, damit nichts neu gezählt oder umgeschrieben werden muss.
 
 **Aufbau.** Eine Nachtart ist ein Eintrag in `NIGHTS` (`src/game/nights.ts`): Name, Text für die Karte und `NightRules`. Die Regeln lesen die Gegner (`Enemies.reset(seed, rules)`: Tempo, Leben, Rate, früheres Erscheinen einer Art),
 die Zonen (`Zones.reset(seed, clouds)`: Zahl der Schwaden) und die Figur (`applyNightStats` auf `Progression.reset`: Faktoren auf `cooldown`, `restHeal`, `verstaubung`, `xp` und `gold`). `CONFIG` bleibt unverändert; eine neue
-Nachtart braucht, solange sie nur diese Faktoren verlangt, nur einen weiteren Eintrag. `__messlauf.start({ nacht: 'rotnacht' })` misst eine Nachtart; ohne Angabe spielt der Messlauf die gewöhnliche.
+Nachtart braucht, solange sie nur diese Faktoren verlangt, nur einen weiteren Eintrag. `__messlauf.start({ nacht: 'dhargass' })` misst eine Nachtart (die Kennungen stehen in `NightId`); ohne Angabe spielt der Messlauf die gewöhnliche.
 
 **Statistik.** Seit 0.25.0 steht die Nachtart (`RunRecord.night`) im Protokoll der Nächte und geht an die Sammelstelle (Spalte `night_id`); die Statistik zählt sie auf der Seite *Nachtarten* getrennt. Nächte aus den Fassungen 0.21 bis 0.24
 kennen ihre Nachtart nicht (sie wurde nicht festgehalten) und zählen dort nicht mit; Nächte aus Fassungen vor 0.21.0 waren gewöhnliche Nächte und werden so gelesen.
 
 ### Grade der Nächte
 
-Wer eine Nachtart geschafft hat (die Sonne geht auf), darf sie beim nächsten Mal einen **Grad** höher wählen. Jede Nachtart beginnt bei Grad 0 und zählt für sich, und **jede Klasse schaltet ihre Grade selbst frei**: Was der Kämpfer in der Rotnacht
+Wer eine Nachtart geschafft hat (die Sonne geht auf), darf sie beim nächsten Mal einen **Grad** höher wählen. Jede Nachtart beginnt bei Grad 0 und zählt für sich, und **jede Klasse schaltet ihre Grade selbst frei**: Was der Kämpfer in der Dundar-Nacht
 geschafft hat, öffnet der Magierin nichts; die Karten der Nachtarten zeigen immer den Stand der Klasse, die man gewählt hat.
 Nach dem ersten Sieg der Klasse in einer Nachtart zeigt ihre Karte einen Zähler `− Grad 2 +`, darunter was der Grad ändert und wie weit man sie geschafft hat; vorher sieht die Karte aus wie bisher. Vorgewählt ist immer der höchste Grad,
 den man wählen darf: der höchste geschaffte plus 1 (`Grade.highest`, höchstens `CONFIG.grade.max` = 99). Niedrigere Grade bleiben jederzeit wählbar. Verstellt wird er mit den Knöpfen, mit Pfeil hoch und runter (W und S)
 oder mit + und −; die Aktionen `gradeUp` und `gradeDown` in `src/core/input.ts` hängen am Zeichen und nicht an einer Taste, damit es auf jeder Tastatur geht. Ein Klick auf einen Knopf wählt die Karte mit.
 Nur ein Sieg schaltet frei: Fallen und Abbrechen ändern nichts, ebenso ein Sieg in einem Grad unter dem höchsten geschafften. Das Endbild nennt, was ein Sieg freigeschaltet hat; in der Nacht steht der Grad im Bild und über der Uhr
-(„Rotnacht · Grad 2 · Sonnenaufgang in“).
+(„Dundar-Nacht · Grad 2 · Sonnenaufgang in“).
 
 **Wirkung.** Jeder Grad macht die Gegner stärker, und zwar additiv (Grad 10 ist +50 % Leben und +25 % Schaden, nicht 1,05 hoch 10): Das **Leben** der Gegner und der Bosse wächst um 5 % je Grad (`CONFIG.grade.enemyHp`) und der **Schaden**, den die Figur erleidet,
 um 2,5 % je Grad (`CONFIG.grade.enemyDamage`, als Faktor `Stats.taken`; das gilt für Berührung, Hieb, den Schwarzen Sog und die Angriffe der Bosse, nicht für die Verstaubung durch die Finsternis). Die Zuschläge kommen auf die Regeln der
-Nachtart obendrauf (`rulesAt` in `nights.ts`; Blaunacht, Grad 2: Leben × 1,5 × 1,1). Tempo und Zahl der Gegner bleiben unberührt: Läufer (4,3 m/s) wären schon ab Grad 3 schneller als die Figur (5,5 m/s), und bei 350 gleichzeitigen
+Nachtart obendrauf (`rulesAt` in `nights.ts`; Branjur-Nacht, Grad 2: Leben × 1,5 × 1,1). Tempo und Zahl der Gegner bleiben unberührt: Läufer (4,3 m/s) wären schon ab Grad 3 schneller als die Figur (5,5 m/s), und bei 350 gleichzeitigen
 Gegnern ist ohnehin Schluss. Der Lohn ändert sich mit dem Grad nicht. Das sind Vorschläge und Startwerte, keine Lore; die Zahlen stehen in `CONFIG.grade`.
 
-**Speicherung.** Die Grade liegen im Spielstand (seit Fassung 10 Feld `grades`: Klasse → Nachtart → höchster geschaffter Grad; fehlt die Nachtart, hat die Klasse sie nie geschafft; dazu das Feld `expert` für den [Expertenmodus](#expertenmodus)). Darum nehmen *Spielstand als Datei sichern* und *aus Datei laden* sie mit,
+**Speicherung.** Die Grade liegen im Spielstand (seit Fassung 10 Feld `grades`: Klasse → Nachtart → höchster geschaffter Grad; fehlt die Nachtart, hat die Klasse sie nie geschafft). Darum nehmen *Spielstand als Datei sichern* und *aus Datei laden* sie mit,
 und „Neues Spiel“ löscht sie (die Rückfrage nennt sie). `Grade` (`src/game/grade.ts`) folgt dem Muster der Börse: Sie liest vor jeder Änderung den gespeicherten Stand neu und schreibt nichts, solange `persist` aus ist (der Messlauf).
 **Alte Stände.** Bis Fassung 9 galten die Grade für alle Klassen gemeinsam (Feld `grades`: Nachtart → Grad). `parseSavegame` hebt einen solchen Stand in `von9auf10` an: Der gemeinsame Stand geht **an jede der drei Klassen, die es bis dahin gab**
-(`CLASSES_UNTIL_V9`, ein eingefrorener Wert der alten Fassung), denn wer ihn erreicht hat, ist nicht mehr zu erkennen; so verliert niemand etwas. Der Expertenmodus beginnt leer. Eine Klasse, die später dazukommt, fängt bei den Graden von vorn an.
+(`CLASSES_UNTIL_V9`, ein eingefrorener Wert der alten Fassung), denn wer ihn erreicht hat, ist nicht mehr zu erkennen; so verliert niemand etwas. Eine Klasse, die später dazukommt, fängt bei den Graden von vorn an.
+Fassung 10 kannte außerdem einen Zähler für den Expertenmodus (Feld `expert`). Fassung 11 (0.38.0) löst ihn auf (`von10auf11`): Die Grade, die eine Klasse im Expertenmodus der gewöhnlichen Nacht geschafft hat, werden zu ihren Graden der Dhargass-Nacht;
+verworfen werden die des Expertenmodus der übrigen Nachtarten und die des Regenlichts. Weil das Daten verwirft, legt `loadSavegame` den Stand vorher in der Sicherung ab (`BACKUP_BELOW` ist jetzt 11; die Sicherung aus der Umstellung auf Fassung 6 wird dabei ersetzt, ihre Ränge sind längst als Gold erstattet).
 Das gilt auch für Sicherungsdateien aus älteren Fassungen und für Stände, die aus einer Datei geladen werden.
 
-### Expertenmodus
+### Die Dhargass-Nacht
 
-Zu jeder Nachtart gibt es einen **Expertenmodus** mit einem **eigenen Gradzähler**. Er steht einer Klasse für eine Nachtart offen, sobald sie die Nachtart im Grundmodus geschafft hat (`CONFIG.grade.expertFrom: 0`, schon der erste Sieg). Dann zeigt die Karte der
-Nachtart über dem Gradzähler den Schalter *Normal | Experte* (Klick oder E). Im Expertenmodus gilt der Zähler des Experten: Er beginnt bei Grad 0, ein Sieg dort öffnet Grad 1 und so fort, mit denselben Regeln wie im Grundmodus (Fallen und Abbrechen ändern nichts).
-Ein Sieg im Expertenmodus zählt nur dort, ein Sieg im Grundmodus nur im Grundmodus. Der Grad wirkt in beiden gleich (siehe oben); der Expertenmodus ändert zusätzlich eines: **Die Auren der Bosse werden von Boss zu Boss weitergegeben** (siehe [Die Auren der Bosse](#die-auren-der-bosse)).
-In der Nacht und im Endbild heißt es „Rotnacht · Experte · Grad 2“.
+Die **Dhargass-Nacht** ist die gewöhnliche Nacht mit einer Verschärfung: **Die Auren der Bosse werden von Boss zu Boss weitergegeben** (siehe [Die Auren der Bosse](#die-auren-der-bosse)), und der Lohn ist Gold × 1,5.
+Sie ist eine Nachtart wie die anderen (Eintrag in `NIGHTS`, Regel `NightRules.passAuras`) mit eigenen Graden je Klasse und eigenem Platz in der Statistik, und sie steht von Anfang an zur Wahl: Wer die härteste Nacht spielen will, wählt sie.
+Die Karte nennt sie die dunkelste und gefährlichste Nacht und beschreibt die Weitergabe; das Wort „Expertenmodus“ steht nirgends im Spiel.
+In der Nacht und im Endbild heißt es „Dhargass-Nacht · Grad 2“.
+
+In 0.36.0 und 0.37.0 war dieselbe Regel noch der **Expertenmodus**: ein Schalter *Normal | Experte* (Taste E) auf der Karte jeder Nachtart, mit eigenem Gradzähler, offen nach dem ersten Sieg der Klasse in der Nachtart. Der Schalter und alles, was daran hing, ist mit 0.38.0 entfallen;
+die Regel gilt nur noch in der Dhargass-Nacht, und die übrigen Nächte (gewöhnliche, Dundar-, Branjur-Nacht) laufen im Normalen. Die Dhargass-Nacht übernimmt den Platz des Regenlichts, dessen Regeln mit ihm entfallen sind.
 
 **Weitergabe der Auren.** Fällt ein Boss, erbt seine Aura der **nächste Boss der Folge, der noch nicht gefallen ist** (`Game.passAuras`, `Auren.inherit`). Der zweite Boss trägt also die Aura des ersten und seine eigene, der dritte die der ersten beiden und seine eigene, der vierte alle vier.
 Der Erbe strahlt sie wie jeder Träger auf alle anderen Gegner aus, solange er lebt, und ist selbst von ihr ausgenommen (genau wie von seiner eigenen). Eine Aura hat dabei immer genau einen Träger; sie wandert nur weiter.
 
-- Ist der Erbe noch nicht erschienen, wirkt die Aura nicht, bis er kommt (wie im Grundmodus, wo sie mit dem Fall des Bosses endet); er bringt sie dann mit. Lebt er schon, übernimmt er sie sofort mit dem Fall des Besitzers. Das Mehrleben des Verschlingers rechnet beim Wechsel mit: Der neue Träger
+- Ist der Erbe noch nicht erschienen, wirkt die Aura nicht, bis er kommt (wie in den anderen Nächten, wo sie mit dem Fall des Bosses endet); er bringt sie dann mit. Lebt er schon, übernimmt er sie sofort mit dem Fall des Besitzers. Das Mehrleben des Verschlingers rechnet beim Wechsel mit: Der neue Träger
   verliert das Mehrleben, das er bis dahin als einer der anderen hatte (`Enemies.syncLife`).
-- Lebt der Besitzer noch, wenn der nächste Boss erscheint, trägt er seine Aura selbst weiter, und der nächste Boss ist wie im Grundmodus von ihr betroffen. Fällt ein Boss vor einem früheren (die Bosse können nebeneinander leben), geht seine Aura am früheren vorbei an den nächsten späteren.
+- Lebt der Besitzer noch, wenn der nächste Boss erscheint, trägt er seine Aura selbst weiter, und der nächste Boss ist wie in den anderen Nächten von ihr betroffen. Fällt ein Boss vor einem früheren (die Bosse können nebeneinander leben), geht seine Aura am früheren vorbei an den nächsten späteren.
 - Die Meldungen: Beim Fall steht „… fällt · Seine Aura geht an den nächsten Boss über“ (trägt der letzte Boss mehrere Auren: „Alle Auren erlöschen“), beim Erscheinen eines Erben zeigt jede geerbte Aura ihren Ring am Boss, und eine zweite Meldung nennt sie („Geerbt: +50 % Leben · +25 % Schaden · Tempo ×2“).
 - Die Aura des Krähenkönigs beginnt bei ihm erst mit seinem Ruf; ein Erbe trägt sie vom Erscheinen an.
 
-**Auslegung des Auftrags, Vorschläge.** Vorgegeben war: Boss 1 gibt seine Aura an Boss 2 weiter, Boss 2 beide an Boss 3, Boss 3 an Boss 4; und der Expertenmodus hat jede Nacht und einen eigenen Gradzähler. Offen waren die Bedingungen, die ich so gewählt habe: (1) Der Expertenmodus
-wird je Klasse und Nachtart freigeschaltet, mit dem ersten Sieg im Grundmodus; die Schwelle ist `CONFIG.grade.expertFrom`. (2) Der Erbe bekommt die geerbten Auren nicht selbst, genau wie er seine eigene nicht bekommt (ein Träger ist ausgenommen); „ausgestattet“ heißt hier: Er strahlt sie aus.
-(3) Der Grad wirkt im Expertenmodus wie im Grundmodus; es gibt keine weitere Verschärfung. Die Lore kennt weder die Auren noch den Expertenmodus.
+**Auslegung des Auftrags, Vorschläge.** Vorgegeben war: Boss 1 gibt seine Aura an Boss 2 weiter, Boss 2 beide an Boss 3, Boss 3 an Boss 4. Offen waren die Bedingungen, die ich so gewählt habe: (1) Der Erbe bekommt die geerbten Auren nicht selbst, genau wie er seine eigene nicht
+bekommt (ein Träger ist ausgenommen); „ausgestattet“ heißt hier: Er strahlt sie aus. (2) Der Grad wirkt in der Dhargass-Nacht wie in jeder Nacht; es gibt keine weitere Verschärfung. (3) Die Dhargass-Nacht steht von Anfang an offen und braucht keinen Sieg in der gewöhnlichen Nacht
+(der Expertenmodus brauchte ihn); so lese ich „kann man diese Nacht wählen, wenn man den Expertenmodus spielen möchte“. (4) „Dunkler und gefährlicher“ ist Beschreibung und Lohn, keine zusätzliche Regel: Mehr Finsternis oder schwächeres Licht gibt es in der Dhargass-Nacht nicht. Die Lore kennt die Auren nicht;
+der Anlass (Dhargass, der dunkle Mond, `finsternis.md`) ist ein Vorschlag.
 
-**Statistik.** Nächte im Expertenmodus stehen im Protokoll (`RunRecord.expert`, Statistik-Fassung 3) und zählen in der Statistik **für sich**: Ihr Grad ist ein anderer als der der Nachtart, ein Grad 2 als Experte soll nicht in die Zahlen des Grundmodus fließen. Die Statistik hat dafür den Schalter *Normal | Experte* mit denselben Reitern und Tabellen; die Seite *Höchster Grad* nennt im Expertenmodus den höchsten Experten-Grad je Nachtart. Die Sammelstelle führt sie in einer eigenen Spalte (`expert`), siehe [Statistik](#statistik).
+**Statistik.** Die Dhargass-Nacht zählt unter der Kennung `dhargass` wie jede Nachtart (Protokoll, Statistik, Sammelstelle); es gibt keinen eigenen Modus mehr. Nächte, die 0.36.0 und 0.37.0 als Expertenmodus der gewöhnlichen Nacht festgehalten haben, liest `parseRun` als Nächte der Dhargass-Nacht;
+Expertennächte der übrigen Nachtarten haben keine Entsprechung mehr und fallen beim Lesen weg. Nächte des Regenlichts bleiben im Protokoll stehen (zählen insgesamt und bei ihrer Klasse), die Anzeige übergeht die Nachtart.
 
-**Messlauf.** `__messlauf.start({ nacht: 'rotnacht', experte: true })` spielt im Expertenmodus; er muss nicht freigeschaltet sein, und die Messung verändert den Spielstand nicht. Jedes Ergebnis trägt `experte`.
+**Messlauf.** `__messlauf.start({ nacht: 'dhargass' })` spielt alle Nächte der Messung in der Dhargass-Nacht; sie muss nicht freigeschaltet sein, und die Messung verändert den Spielstand nicht.
 
-**Messlauf.** `__messlauf.start({ nacht: 'blaunacht', grad: 3 })` spielt alle Nächte der Messung im Grad 3; der Grad muss nicht freigeschaltet sein und verändert den echten Spielstand nicht. Jedes Ergebnis trägt den Grad (`grad`).
+**Messlauf.** `__messlauf.start({ nacht: 'blaunacht', grad: 3 })` spielt alle Nächte der Messung in der Branjur-Nacht im Grad 3; der Grad muss nicht freigeschaltet sein und verändert den echten Spielstand nicht. Jedes Ergebnis trägt den Grad (`grad`).
 
 **Statistik.** Wie die Nachtart steht auch der gewählte Grad seit 0.25.0 im Protokoll (`RunRecord.grade`, Spalte `grade` in der Sammelstelle). Die Seite *Nachtarten* der Statistik zählt jede Nachtart und jeden ihrer Grade getrennt.
 
@@ -402,7 +409,7 @@ einen Segen wählen (siehe [Stufenaufstieg](#stufenaufstieg-und-startangriff)); 
 
 Jeder der vier Bosse hat eine **Aura**: Von seinem Erscheinen an (beim Krähenkönig mit seinem Ruf) betrifft sie **jeden anderen Gegner der ganzen Karte**, auch die später entstehenden und die anderen Bosse, **solange er lebt**.
 Mit seinem Fall ist sie vorbei, und eine Meldung sagt es. Der Boss selbst bleibt von seiner eigenen Aura ausgenommen. Die vier Auren liegen in einem festen Satz von Faktoren (`Auren` in `src/game/auren.ts`); jeder Boss setzt seine in jedem Bild neu,
-mit sich als Träger, solange er lebt. Im Kampf entsteht nichts Neues. Im [Expertenmodus](#expertenmodus) erbt der nächste Boss die Aura eines gefallenen Bosses (`Auren.inherit`).
+mit sich als Träger, solange er lebt. Im Kampf entsteht nichts Neues. In der [Dhargass-Nacht](#die-dhargass-nacht) erbt der nächste Boss die Aura eines gefallenen Bosses (`Auren.inherit`).
 
 | Boss | Aura (Zahlen in `config.ts`) | Wirkung | Wo sie wirkt |
 | ---- | ---------------------------- | ------- | ------------ |
@@ -461,17 +468,15 @@ Jede Nacht, die endet, hinterlässt einen kleinen Datensatz (`RunRecord` in `src
 zufällige Kennung, der Zeitpunkt und die Fassung des Spiels (im Dev-Modus mit Endung `-dev`). Es gibt keinen Namen und keine Angabe zur Person. `Game.recordNight` schreibt ihn beim Ende der Nacht.
 Ein Lauf, den man vor `CONFIG.items.shop.minNightSeconds` (60 Sekunden) abbricht, fehlt, so wie er für den Händler nicht als gespielte Nacht zählt.
 
-- **Speicher.** Das Protokoll liegt unter dem Schlüssel `dao-survivor.statistik` (`localStorage`) als JSON mit Versionsnummer (`STATISTIK_VERSION`, jetzt 3: Fassung 1 kannte weder Nachtart noch Grad, Fassung 2 keinen Expertenmodus (`expert`); `parseRun` hebt solche Einträge an), hinter
+- **Speicher.** Das Protokoll liegt unter dem Schlüssel `dao-survivor.statistik` (`localStorage`) als JSON mit Versionsnummer (`STATISTIK_VERSION`, jetzt 4: Fassung 1 kannte weder Nachtart noch Grad; Fassung 3 kam mit dem Expertenmodus (`expert`), den Fassung 4 als Dhargass-Nacht wieder auflöst, siehe [Die Dhargass-Nacht](#die-dhargass-nacht); `parseRun` hebt solche Einträge an), hinter
   `TextStore` wie Spielstand und Einstellungen; eine Desktop-Fassung setzt mit `useStatistikStore` eine Datei an die Stelle. Es ist bewusst vom Spielstand getrennt: Es wächst
   mit jeder Nacht (höchstens `MAX_RUNS` = 2000, die ältesten fallen heraus, etwa 700 KB), würde den Spielstand bei jedem Handel mitschreiben lassen und soll
   „Neues Spiel“ überstehen. Ein unlesbarer Stand beginnt leer; unbrauchbare Einträge werden beim Lesen übersprungen.
 - **Auswertung.** `evaluate` in `src/core/auswertung.ts` zählt die Nächte zusammen (insgesamt, je Klasse, je Nachtart `byNight`, je Nachtart und Grad `byNightGrade` sowie je Klasse in Nachtart und Nachtart und Grad `byClassNight` und `byClassNightGrade`; dazu `highestGrade`, je Nachtart der höchste
   geschaffte Grad mit der Klasse, die ihn zuerst geschafft hat): Nächte, Siege, Gefallen, Abgebrochen, Summe der Sekunden, Nächte je
   Stufe, Wahlen je Stärkung und Segen, Nächte je Rang und Fertigkeit. Die Zähler lassen sich addieren. Anteile und Namen rechnet erst die Anzeige.
-  Die Nächte im [Expertenmodus](#expertenmodus) zählt `evaluate(runs, true)` getrennt (eine eigene `Auswertung` mit allen Teilen, auch `highestGrade`); `evaluateAll` liefert beide als `Auswertungen` (`normal` und `expert`).
-- **Anzeige.** `src/ui/statistikView.ts` zeigt fertige `Auswertungen`; sie liest nichts selbst und kennt keine Spielregeln. Das Menü *Statistik* im Startbildschirm bindet sie
-  ein (`Menus.showStats`). Der Schalter *Normal | Experte* wählt, welche der beiden Hälften die Reiter zeigen; die Wahl bleibt beim Wechsel von Reiter und Klasse stehen. Eine Auswertung, die den Expertenmodus nicht kennt (die Sammelstelle, solange ihr SQL-Skript nicht erneuert ist),
-  zeigt im Experten-Reiter einen Hinweis statt „keine Nacht“.
+- **Anzeige.** `src/ui/statistikView.ts` zeigt eine fertige `Auswertung`; sie liest nichts selbst und kennt keine Spielregeln. Das Menü *Statistik* im Startbildschirm bindet sie
+  ein (`Menus.showStats`).
 - **Höchster Grad.** Es zählen nur Siege (wie bei den Graden selbst, siehe [Grade der Nächte](#grade-der-nächte)). „Zuerst“ heißt die früheste solche Nacht im höchsten Grad (Zeitpunkt der Nacht, in der Sammelstelle der des Servers).
 - **Nachtarten und Grade.** Eine Nacht, deren Nachtart unbekannt ist (`night` leer; Fassungen 0.21 bis 0.24), zählt nur insgesamt und bei ihrer Klasse; die Seite *Nachtarten* nennt, wie viele es sind. Der Anteil in ihrer Tabelle bezieht sich auf alle Nächte mit
   bekannter Nachtart.
@@ -492,25 +497,25 @@ Das Spiel meldet jede Nacht zusätzlich anonym an eine Sammelstelle (Supabase, e
   dass es keinen Namen und keine Gerätekennung gibt, dass der Dienst die IP-Adresse sieht, und wo man es abschaltet. Wer das Senden eingeschaltet hat, bestätigt mit „Verstanden“ (Esc zählt auch). Wer in 0.17.0 „Nicht senden“
   gewählt hatte, **bleibt abgeschaltet**: Der Hinweis fragt ihn einmal, ob er jetzt senden will („Weiter nicht senden“ ist vorgewählt, Esc zählt wie dieser Knopf). Eine ausdrückliche Absage wird nie übergangen
   (`Game.showDataNotice`).
-- **Was gesendet wird.** Der Datensatz der Nacht (siehe oben) ohne den Zeitpunkt: Kennung der Nacht, Fassung, Klasse, Nachtart, Grad, Expertenmodus (nur bei Nächten im Expertenmodus), Ausgang, Sekunden, Stufe, Stärkungen, Segen, Ränge der Fertigkeiten.
+- **Was gesendet wird.** Der Datensatz der Nacht (siehe oben) ohne den Zeitpunkt: Kennung der Nacht, Fassung, Klasse, Nachtart, Grad, Ausgang, Sekunden, Stufe, Stärkungen, Segen, Ränge der Fertigkeiten.
   Keine Kennung des Spielers oder Geräts, nichts vom Spielstand. Die Kennung der Nacht verhindert nur Doppelte. `Game.recordNight` ruft `sendRun` (`src/core/sammelstelle.ts`) auf, `fetch` ohne Bibliothek;
   Fehler stehen nur in der Konsole, das Spiel läuft weiter, die Nacht fehlt dann in der Statistik aller. Im Dev-Modus (`npm run dev`) wird nichts gesendet; die Fassung trägt dort die Endung `-dev` (`vite.config.ts`), und solche Nächte zählt die Auswertung ohnehin nicht.
 - **Die Datenbank.** `tools/supabase/statistik.sql` legt alles an und ist wiederholbar: die Tabelle `runs` (mit Prüfregeln für die Werte), Zeilensicherheit (RLS) und die Funktion
-  `stats_overview(token)` (seit 0.25.0 mit den Spalten `night_id` und `grade`, seit 0.26.0 mit den Teilen je Klasse und Nachtart und dem höchsten Grad, seit 0.37.0 mit der Spalte `expert`). Das Spiel darf mit dem öffentlichen Schlüssel (`CONFIG.sammelstelle`, ein „publishable key“, der dafür gemacht ist, im Spiel zu stehen) nur **neue Zeilen eintragen**;
+  `stats_overview(token)` (seit 0.25.0 mit den Spalten `night_id` und `grade`, seit 0.26.0 mit den Teilen je Klasse und Nachtart und dem höchsten Grad). Das Spiel darf mit dem öffentlichen Schlüssel (`CONFIG.sammelstelle`, ein „publishable key“, der dafür gemacht ist, im Spiel zu stehen) nur **neue Zeilen eintragen**;
   Lesen, Ändern und Löschen einzelner Zeilen darf niemand über die Schnittstelle. Die globale Seite liest keine Zeilen, sondern nur die **Zähler** aus `stats_overview`, in der Form von `Auswertung`
-  (`src/core/auswertung.ts`; die Funktion rechnet dasselbe wie `evaluate`, nach `tallyRun` in SQL, auch je Nachtart, je Nachtart und Grad und je Klasse darin, samt dem höchsten Grad). Seit 0.37.0 rechnet eine Hilfsfunktion `stats_counters(is_expert)` die Zähler je Modus (sie prüft keinen Schlüssel und ist für `anon` gesperrt); `stats_overview` gibt die des Grundmodus auf der obersten Ebene zurück
-  und die des Expertenmodus unter dem Schlüssel `expert`. Das Spiel sendet `expert: true` nur bei Nächten im Expertenmodus, damit eine noch nicht erneuerte Datenbank die gewöhnlichen Nächte weiter annimmt.
+  (`src/core/auswertung.ts`; die Funktion rechnet dasselbe wie `evaluate`, nach `tallyRun` in SQL, auch je Nachtart, je Nachtart und Grad und je Klasse darin, samt dem höchsten Grad).
 - **Der Link.** Die Funktion verlangt einen Schlüssel, den das Skript einmal zufällig erzeugt (Tabelle `stats_config`); er steht nicht im Repository. Die Seite liest ihn aus dem Teil der Adresse hinter dem `#`
   (der geht nur an die Sammelstelle, nie an den Server der Seite). Ohne Schlüssel oder mit einem falschen zeigt die Seite nichts außer einem Hinweis. Die Adresse lautet also
   `https://ritek3000.github.io/dao-survivor/statistik-global.html#<Schlüssel>`; die Seite trägt `noindex`. Das ist ein Zugangsschlüssel im Link, kein Passwort-Schutz: Wer den Link hat, sieht die Zähler.
   Einen neuen Schlüssel setzt `update public.stats_config set value = '…' where key = 'token';` im SQL-Editor.
 - **Einrichten (einmalig).** Im Supabase-Dashboard unter *SQL Editor* den Inhalt von `tools/supabase/statistik.sql` einfügen und ausführen; die letzte Zeile des Ergebnisses (`link_ende`) ist der Rest des Links.
   Alle gesammelten Nächte löscht `delete from public.runs;`.
-- **Aktualisieren.** Ändert sich `tools/supabase/statistik.sql` (zuletzt mit 0.37.0: Spalte `expert`, Zähler des Expertenmodus in `stats_overview`; mit 0.26.0: `byClassNight`, `byClassNightGrade` und `highestGrade`; mit 0.25.0: Spalten `night_id` und `grade`), führt man die Datei noch einmal aus; sie ist wiederholbar, der Schlüssel und die
+- **Aktualisieren.** Ändert sich `tools/supabase/statistik.sql` (zuletzt mit 0.38.0: die Experten-Nächte der gewöhnlichen Nacht werden zu Nächten der Dhargass-Nacht, `stats_overview` zählt wieder nur eine Hälfte; mit 0.26.0: `byClassNight`, `byClassNightGrade` und `highestGrade` in `stats_overview`; mit 0.25.0: Spalten `night_id` und `grade`), führt man die Datei noch einmal aus; sie ist wiederholbar, der Schlüssel und die
   gesammelten Nächte bleiben. **Die Datenbank kommt vor dem Spiel:** Ein Spiel, das die neuen Felder sendet, wird von einer älteren Datenbank abgewiesen (Fehler 400, die Nacht fehlt dann in der Statistik aller); umgekehrt arbeitet ein älteres Spiel
   mit der neuen Datenbank weiter. Darum die Datei ausführen, bevor der Pull Request mit der neuen Fassung zusammengeführt wird (der Stand von `main` läuft sofort auf GitHub Pages). Nächte vor 0.21.0 trägt das Skript als gewöhnliche Nacht im Grad 0 nach;
   Nächte aus 0.21 bis 0.24 bleiben ohne Nachtart. Kommt 0.26.0 vor dem Skript, läuft alles; auf der globalen Seite zeigen die Unterreiter der Klassen und *Höchster Grad* dann den Hinweis, das Skript noch einmal auszuführen.
-  Für 0.37.0 gilt dasselbe: Vor dem Skript werden gewöhnliche Nächte weiter angenommen, **Nächte im Expertenmodus aber abgewiesen** (die Spalte `expert` fehlt, sie gehen verloren), und der Experten-Reiter der globalen Seite sagt, dass die Sammelstelle den Expertenmodus noch nicht kennt.
+  Für 0.38.0 ist die Reihenfolge egal: Das Spiel sendet nur noch `night_id = 'dhargass'` (kein `expert` mehr) und liest nur die oberste Ebene von `stats_overview`; läuft das Skript später, zählen auch die alten Experten-Nächte der gewöhnlichen Nacht als Dhargass-Nacht mit.
+  Die Spalte `expert` bleibt als Altlast stehen (Experten-Nächte anderer Nachtarten werden nirgends mehr gezählt); `stats_counters(boolean)` aus 0.37.0 entfällt.
 - **Grenzen.** Die Werte kommen vom Spiel im Browser des Spielers und lassen sich fälschen; sie sind Richtwerte, kein Beweis. Jeder mit dem öffentlichen Schlüssel kann Nächte eintragen (die Prüfregeln
   begrenzen nur, was als Nacht durchgeht). Der Hinweistext im Spiel ist ein ehrlicher Hinweis, keine Rechtsberatung; wer das Spiel öffentlich anbietet, prüft, ob eine Datenschutzerklärung nötig ist
   und ob das Supabase-Projekt in einer EU-Region liegt.
@@ -681,9 +686,9 @@ in `Ausruestung` (er ändert Gold, Gegenstände und Angebot in einem Zug), die B
 - *Legendäre Ringe:* Jeder trägt die Evolution einer Fertigkeit seiner Klasse (siehe [Evolutionen](#evolutionen)). Welche, entscheidet der Wurf; Angriffe, die in
   der laufenden Nacht schon Rang 3 erreicht haben, werden dreimal so häufig gewürfelt (`CONFIG.skills.evolution.lootRank` und `lootWeight`), eine Hilfe und kein Zwang.
 
-**Speicherung.** Die Gegenstände liegen im selben Spielstand wie das Gold (Feld `items`; `src/game/ausruestung.ts`), Fassung 10 (neu: Die Grade zählen je Klasse, dazu der Zähler des Expertenmodus, Feld `expert`; ältere Stände geben ihre gemeinsamen Grade an die drei Klassen, die es bis dahin gab, siehe [Grade der Nächte](#grade-der-nächte)); Fassung 9 (Ein Gegenstand kann zum Verkauf markiert sein, Feld `forSale` am Gegenstand; ältere Gegenstände sind unmarkiert); Fassung 8: die Grade der Nächte im Feld `grades`, siehe [Grade der Nächte](#grade-der-nächte); ältere Stände bekommen leere Grade; Fassung 7: ein legendärer Ring trägt die Evolution einer Fertigkeit; Ringe aus Fassung 6 bekommen beim Lesen eine, ohne dass etwas verloren geht, und
+**Speicherung.** Die Gegenstände liegen im selben Spielstand wie das Gold (Feld `items`; `src/game/ausruestung.ts`), Fassung 11 (neu: Der Expertenmodus ist als Dhargass-Nacht in den Graden aufgegangen, das Feld `expert` entfällt; Stände von Fassung 10 werden in `von10auf11` gehoben und vorher gesichert, siehe [Grade der Nächte](#grade-der-nächte)); Fassung 10 (Die Grade zählen je Klasse, dazu der Zähler des Expertenmodus, Feld `expert`; ältere Stände geben ihre gemeinsamen Grade an die drei Klassen, die es bis dahin gab); Fassung 9 (Ein Gegenstand kann zum Verkauf markiert sein, Feld `forSale` am Gegenstand; ältere Gegenstände sind unmarkiert); Fassung 8: die Grade der Nächte im Feld `grades`, siehe [Grade der Nächte](#grade-der-nächte); ältere Stände bekommen leere Grade; Fassung 7: ein legendärer Ring trägt die Evolution einer Fertigkeit; Ringe aus Fassung 6 bekommen beim Lesen eine, ohne dass etwas verloren geht, und
 die Sicherung aus Fassung 6 bleibt dabei unberührt; Fassung 6 erstattete die Ränge der entfallenen Steigerungen als Gold und legte den alten Stand als Sicherung bereit, siehe [Gold](#gold); Fassung 5 brachte den Stand des Händlers mit Angebot, Rückkauf und Zähler der Erneuerungen, Fassung 4 die Truhe,
-Fassung 3 den Pech-Schutz). Ältere Stände (Fassung 1 bis 8) werden Schritt für Schritt gehoben; Gold und Gegenstände bleiben unverändert. Was im Spielstand nicht zum Spiel passt (unbekannter Platz oder
+Fassung 3 den Pech-Schutz). Ältere Stände (Fassung 1 bis 10) werden Schritt für Schritt gehoben; Gold und Gegenstände bleiben unverändert. Was im Spielstand nicht zum Spiel passt (unbekannter Platz oder
 Name, unmögliche Eigenschaft), wird beim Lesen verworfen, Werte außerhalb des heutigen Bereichs rücken an dessen Rand.
 
 **Gleichgewicht.** `__items.verteilung('stark')`, `__items.kisten()` und `__items.angebote()` würfeln die Seltenheiten, den Pech-Schutz und das Angebot des Händlers in der Konsole tausendfach nach

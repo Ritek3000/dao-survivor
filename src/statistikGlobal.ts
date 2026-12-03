@@ -16,9 +16,6 @@ const TEXTS: StatistikTexts = {
   emptyClassNight: (name, night) => `Mit ${name} wurde noch keine Nacht der Art „${night}“ gemeldet.`,
   outdated:
     'Die Sammelstelle liefert diese Aufschlüsselung noch nicht. Dazu muss das SQL-Skript tools/supabase/statistik.sql im Supabase-Dashboard noch einmal ausgeführt werden.',
-  emptyExpert: 'In der Sammelstelle liegt noch keine Nacht im Expertenmodus.',
-  expertUnknown:
-    'Die Sammelstelle kennt den Expertenmodus noch nicht. Dazu muss das SQL-Skript tools/supabase/statistik.sql im Supabase-Dashboard noch einmal ausgeführt werden.',
 };
 
 function fail(message: string): void {
@@ -34,7 +31,6 @@ async function main(): Promise<void> {
   window.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft') view.stepTab(-1);
     else if (event.key === 'ArrowRight') view.stepTab(1);
-    else if (event.key === 'e' || event.key === 'E') view.toggleMode();
   });
   const token = decodeURIComponent(window.location.hash.slice(1));
   if (!token) {
@@ -43,8 +39,7 @@ async function main(): Promise<void> {
   }
   try {
     const data = await fetchOverview(token);
-    const experts = data.expertKnown ? ` (dazu ${data.expert.total.nights} im Expertenmodus)` : '';
-    status.textContent = `Stand: ${new Date().toLocaleString('de-DE')} · ${data.normal.total.nights} Nächte${experts}`;
+    status.textContent = `Stand: ${new Date().toLocaleString('de-DE')} · ${data.total.nights} Nächte`;
     view.show(data);
   } catch (error) {
     fail(error instanceof SammelstelleError ? error.message : 'Die Statistik konnte nicht geladen werden.');

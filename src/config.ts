@@ -139,7 +139,7 @@ export const CONFIG = {
   /**
    * Grade der Nächte (`game/grade.ts`, Regeln in `game/nights.ts`): Wer eine Nachtart geschafft hat, darf sie beim nächsten Mal einen Grad
    * höher wählen. Jeder Grad macht die Gegner stärker, und zwar additiv: Grad 5 ist fünfmal der Zuschlag, nicht 1,05 hoch 5. Die Zuschläge
-   * kommen auf die Regeln der Nachtart obendrauf (Blaunacht, Grad 2: Leben × 1,5 × 1,1).
+   * kommen auf die Regeln der Nachtart obendrauf (Branjur-Nacht, Grad 2: Leben × 1,5 × 1,1).
    */
   grade: {
     /** Höchster Grad. Nur ein Schutz vor Unsinn in einer bearbeiteten Datei, kein Ziel. */
@@ -148,12 +148,6 @@ export const CONFIG = {
     enemyHp: 0.05,
     /** Zuschlag je Grad auf den Schaden, den Gegner, Verschlinger und Schwarzer Sog der Figur zufügen (0,025 = +2,5 %). */
     enemyDamage: 0.025,
-    /**
-     * Der Expertenmodus einer Nachtart steht einer Klasse offen, sobald sie die Nachtart im Grundmodus in diesem Grad geschafft hat (0 = schon der erste Sieg).
-     * Der Expertenmodus hat einen eigenen Zähler mit denselben Grade-Regeln; sein Unterschied ist, dass die Bosse ihre Auren weitergeben (`game/auren.ts`).
-     * **Ein Vorschlag und Startwert.**
-     */
-    expertFrom: 0,
   },
   world: {
     /** Begehbarer Bereich; die Steinmale stehen an seinem Rand. */
