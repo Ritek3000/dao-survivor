@@ -1113,7 +1113,10 @@ body[data-vitals='bottom-left'] #debug {
   line-height: 1.45;
 }
 
-.help-grid p + p {
+/* Auch zwischen Absatz und Liste (Nachtarten, Klassen) steht ein Abstand. */
+.help-grid p + p,
+.help-grid p + ul,
+.help-grid ul + p {
   margin-top: 8px;
 }
 
